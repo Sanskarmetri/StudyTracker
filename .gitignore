@@ -1,11 +1,31 @@
 # macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+._*
 
 # Xcode / SwiftPM build output
 xcuserdata/
 *.xcuserstate
+*.xcscmblueprint
+*.xccheckout
 DerivedData/
 build/
 .build/
+.swiftpm/
 *.xcresult
 *.moved-aside
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.perspectivev3
+!default.perspectivev3
+
+# Editors / local environment
+.idea/
+.vscode/
+*.swp
+*.local
+.env
+.env.*

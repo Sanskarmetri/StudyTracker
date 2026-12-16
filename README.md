@@ -1,23 +1,64 @@
-# StudyTracker
+<p align="center">
+  <img src="docs/assets/banner.png" alt="StudyTracker — dark clay daily activity for macOS" width="100%">
+</p>
 
-A native macOS SwiftUI streak-calendar app with a desktop WidgetKit widget. Built for macOS 15+, Swift 5 language mode, with the app and widget sharing one JSON file in an App Group.
+<h1 align="center">StudyTracker</h1>
 
-## Requirements
+<p align="center">
+  <a href="https://github.com/Sanskarmetri/StudyTracker/actions/workflows/ci.yml"><img src="https://github.com/Sanskarmetri/StudyTracker/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%2015%2B-2b2d33" alt="macOS 15+">
+  <img src="https://img.shields.io/badge/license-MIT-2b2d33" alt="MIT License">
+</p>
 
-- Xcode 27.2 (project uses the classic `project.pbxproj` format and synchronized folders)
-- macOS 15.0+
-- Apple Development signing with team `WXM6M3SVSD`
+<p align="center">
+  <strong>A dark claymorphism study calendar for macOS — mark your day in the app or straight from the desktop widget.</strong>
+</p>
 
-## Build & Run
+StudyTracker keeps a monthly activity calendar for each subject and turns daily check-ins into a simple streak. The app and a WidgetKit desktop widget share one local JSON file through an App Group, so a mark made in either place shows up in the other. It is built with SwiftUI and App Intents, with no account, network layer, or cloud dependency.
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Hovering over dates in StudyTracker to open the mark palette" width="880">
+</p>
+<p align="center"><em>Real app capture: hovering from Dec 5 → Dec 10 → today (Dec 16) opens the four-option mark palette. No mark options were clicked.</em></p>
+
+## Highlights
+
+- **Dark claymorphism UI** — near-black opaque surfaces, puffy rounded cards and circles, soft inner highlights and shadows, with no blur or glass materials.
+- **Emoji marks with readable dates** — date circles keep the day number and add the mark beneath it: **🏔️ Complete**, **👀 Incomplete**, **😴 Lazy Fellow**.
+- **Hover-to-mark in the app** — hover a past date or today to open the palette with **🏔️ Complete**, **👀 Incomplete**, **😴 Lazy Fellow**, and **Clear**. Clicking a date opens the palette sticky, so it stays open while you move into it; choose an option or dismiss it to close. On hover, the palette closes after a short delay when the pointer leaves, unless you move into the palette.
+- **A calmer desktop widget** — mark buttons are hidden until you press the small **✎** button. Choosing any option saves and closes the panel; **Clear** removes today's mark and closes the panel. ✎ also closes the panel without touching your data.
+- **Subjects and streaks** — add, rename, delete, and switch subjects; each has its own current and best streak, month navigation, and a **Today** shortcut.
+- **Shared, protected storage** — the app and widget use the same locked, atomic JSON store and keep corrupt, empty, unreadable, newer-schema, or unsupported older-schema files untouched.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/app-hover-palette.png" alt="StudyTracker app with the hover mark palette open over a date" width="100%">
+</p>
+<p align="center"><em>Hovering over a past date shows the four mark options; today's 😴 mark and selected-day card stay readable.</em></p>
+
+| App — default calendar | Desktop widget — panel collapsed |
+| --- | --- |
+| <img src="docs/screenshots/app-calendar.png" alt="StudyTracker app showing the calendar and Lazy Fellow mark for today" width="480"> | <img src="docs/screenshots/desktop-widget.png" alt="StudyTracker desktop widget showing the current subject, streaks, and calendar with mark controls hidden" width="320"> |
+| Monthly clay calendar, subject sidebar, streaks, and selected-day summary. | Real desktop capture. The ✎ mark panel is hidden by default; press it to reveal the mark options. |
+
+The app screenshots and demo GIF are real captures of this app. The desktop widget image is a cropped full-screen capture of the real widget. The hover demo only moves the pointer; it does not change study data. The expanded widget panel, plus small and medium widget sizes, can be captured on your desktop after installing the build.
+
+## Install & run
+
+**Requirements**
+
+- macOS 15.0 or later
+- Xcode 27.2 (used for development and CI; the project uses `objectVersion = 77` and synchronized folders)
+- Apple Development signing for a locally signed app/widget pair. The project is configured for team `WXM6M3SVSD`.
 
 ```bash
-cd ~/Developer/StudyTracker
+git clone <your-repository-url> StudyTracker
+cd StudyTracker
 open StudyTracker.xcodeproj
 ```
 
-Select the **StudyTracker** scheme and press **⌘R**.
-
-Or from the command line:
+Select the **StudyTracker** scheme and **My Mac**, then press **⌘R**. To build from the command line:
 
 ```bash
 xcodebuild -project StudyTracker.xcodeproj -scheme StudyTracker \
@@ -26,52 +67,37 @@ xcodebuild -project StudyTracker.xcodeproj -scheme StudyTracker \
 open build/DerivedData/Build/Products/Debug/StudyTracker.app
 ```
 
-## Project Layout
+**Add the widget:** right-click the desktop → **Edit Widgets…** → search for **StudyTracker** → choose a Small, Medium, or Large widget.
 
-```
-StudyTracker.xcodeproj/     App + widget extension targets
-Shared/                     Compiled into both targets
-  StudyModels.swift         DayMark, Subject, StudyDocument
-  StudyCalendar.swift       Month grid + day-key helpers
-  StreakEngine.swift        Current / best streak rules
-  StudyStore.swift          Single JSON file store + safety checks
-StudyTracker/               macOS app target
-  StudyTrackerApp.swift     Window scene + Study menu commands
-  StudyViewModel.swift      State, file watching, widget reloads
-  ContentView.swift         Split view, sheets, delete confirmation, errors
-  SidebarView.swift         Subject list + add / rename / delete
-  SubjectCalendarView.swift Calendar, month nav, streaks, swipe gesture
-  DayCellView.swift         Day cell styling + future-date blocking
-  MarkPopoverView.swift     Complete / Incomplete / Lazy Fellow / Clear
-  SubjectEditorSheet.swift  Add / rename dialog
-  Theme.swift               Colors, card style, background
-  Assets.xcassets/          Generated app icon + accent color
-StudyTrackerWidget/         WidgetKit extension target
-  StudyTrackerWidget.swift  Widget declaration (Large family)
-  StudyWidgetView.swift     Polished widget UI
-  StudyWidgetProvider.swift Timeline / snapshot provider
-  StudyWidgetConfiguration.swift  Subject picker (Current or fixed)
-  StudyWidgetIntents.swift  Interactive mark / arrow App Intents
-Config/                     Entitlements + widget Info.plist
-```
+> If you fork this project and use your own signing identity, update the team, both bundle identifiers, and the App Group identifier in the project settings and in `Config/StudyTracker.entitlements` and `Config/StudyTrackerWidget.entitlements`. The app and widget must use the same App Group.
 
-## Identifiers & Signing
+## How it works
 
-| Item | Value |
-| --- | --- |
-| App bundle ID | `com.sanskarmetri.studytracker` |
-| Widget bundle ID | `com.sanskarmetri.studytracker.widget` |
-| Team | `WXM6M3SVSD` (Automatic signing, Apple Development) |
-| App Sandbox | Enabled on both targets |
-| App Group | `WXM6M3SVSD.com.sanskarmetri.studytracker` |
-| Deployment target | macOS 15.0 |
-| Swift language mode | Swift 5 (`SWIFT_VERSION = 5.0`) |
+### App
 
-## Data
+- `StudyTracker` is a single SwiftUI window driven by `StudyViewModel`.
+- Each subject has a monthly month-grid calendar. Dates show the day number, with the emoji mark beneath it when marked.
+- Hovering a past date or today presents the shared popover palette; clicking a date is sticky. Clear removes the mark.
+- Future dates are dimmed and disabled, and the store rejects them too.
+- Subject switching: header arrows, sidebar, or **⌘[ / ⌘]**. Month navigation: **‹ ›**, **⌘← / ⌘→**, and a **Today** button when away from the current month.
+- The app reloads when the shared file changes (for example, from a widget mark) and asks WidgetKit to reload timelines after its own saves.
+- Midnight refresh uses the system day-change notification rather than polling timers.
 
-One JSON file shared by the app and widget:
+### Widget
 
-```
+- Built with WidgetKit and App Intents for **Small**, **Medium**, and **Large** families, using `AppIntentConfiguration`.
+- Shows the current streak, best streak, and today's state. **Large** shows the full month calendar, **Medium** shows a week strip plus today's badge, and **Small** focuses on today's date and streaks.
+- Medium and Large include subject arrows that cycle the shared selection unless the widget is pinned to a subject.
+- Mark buttons are hidden by default. **✎** toggles the panel using `SetWidgetMarkPanelIntent`; the open/closed preference lives in App Group `UserDefaults` (`widget.markPanelOpen`), separate from the study JSON.
+- **🏔️ / 👀 / 😴** use `MarkTodayIntent`; **Clear** uses `ClearTodayIntent`. Each closes the panel before refreshing the timeline. The panel toggle never touches study data.
+- **Small** uses a compact mark panel; Medium and Large use the full-width panel.
+- If data is missing or unreadable, the widget shows an empty/error state instead of stale buttons. If a pinned subject was deleted, it shows an unavailable-subject state.
+
+### Shared storage & sync
+
+Both targets are sandboxed and share one App Group container:
+
+```text
 ~/Library/Group Containers/WXM6M3SVSD.com.sanskarmetri.studytracker/study-data.json
 ```
 
@@ -91,103 +117,97 @@ One JSON file shared by the app and widget:
 }
 ```
 
-Safety properties in `StudyStore`:
+- **Presentation vs. storage:** persisted mark raw values remain `complete`, `incomplete`, and `lazyFellow`. The emoji glyphs are presentation-only mappings from `DayMark`; existing files keep working unchanged.
+- **Serialized writes:** app and widget mutations take an exclusive `flock(2)` lock on a sidecar `.study-data.json.lock` file across the complete read → modify → write cycle, then write atomically with whole-second timestamp normalization.
+- **Read protection:** empty, malformed, unreadable, newer-schema, or unsupported older-schema files are rejected. No write is attempted on a failed read, so the file is never overwritten. Widget actions also validate subject IDs and mark values and surface failures explicitly.
+- **Sync:** the app watches the shared container for widget writes, and saved changes trigger `WidgetCenter.shared.reloadAllTimelines()`. Widget timelines also include a next-midnight entry.
 
-- If the file exists but is empty, malformed, or from a newer schema version, reads fail and **no write is attempted**, so the file is never overwritten on a read failure.
-- Writes re-verify readability first, then use atomic replacement.
-- The app keeps its last good state and shows an error banner with Retry.
-- The widget shows a "Couldn't read data" message and offers no mark buttons.
-- No force unwraps anywhere in the project source.
+### Streak rules
 
-## Features
-
-### App
-
-- Add, rename (via subject menu, sidebar context menu, or ellipsis menu) and delete subjects. Deleting always shows a confirmation alert first.
-- Each subject has its own monthly calendar, current streak and best streak.
-- Switch subjects with the **◀ ▶** header buttons, a horizontal two-finger swipe on the calendar, the sidebar, or **⌘[ / ⌘]**.
-- Browse months with **‹ ›** next to the month title, or **⌘← / ⌘→**. A **Today** button appears when you've navigated away.
-- Click any past or present date to open the mark popover:
-  - **✓ Complete** (green)
-  - **✗ Incomplete** (grey)
-  - **😴 Lazy Fellow** (orange)
-  - **Clear mark**
-- Future dates are dimmed, disabled, and also rejected by the store.
-- Midnight refresh uses the system `NSCalendarDayChanged` notification (no timers).
-
-### Streak rule
-
-- Counts consecutive `complete` days.
-- `incomplete`, `lazyFellow`, or a missed past day breaks the streak.
+- Only consecutive **Complete** days count.
+- **Incomplete**, **Lazy Fellow**, or a missed past day breaks the streak.
 - An unmarked **today** does not break the streak yet.
-- Future entries are ignored.
+- `Current` counts back from today if today is Complete, or from yesterday if today is still unmarked. If today is Incomplete or Lazy Fellow, Current is 0.
+- `Best` is the longest historical run of Complete days up to today; future entries are ignored.
 
-### Widget (Large)
-
-- Subject name, position (e.g. "Subject 1 of 4"), current month calendar, current streak and best streak.
-- **◀ ▶** buttons cycle the shared selected subject.
-- Three buttons mark **today** for the shown subject: Complete, Incomplete, Lazy Fellow.
-- **Pin to one subject:** right-click the widget → **Edit "StudyTracker"** → choose a subject under **Subject**. Keep **Current Subject (use ◀ ▶)** to allow switching; pick a named subject to pin it (the arrows disappear and it shows "Pinned subject").
-- Updates when the app saves (via `WidgetCenter.shared.reloadAllTimelines()`) and when the widget changes the file (the app's directory watcher reloads). The timeline also refreshes at midnight.
-
-## Keyboard Shortcuts
+## Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | ⌘N | New Subject |
-| ⌘1 | Mark today Complete |
-| ⌘2 | Mark today Incomplete |
-| ⌘3 | Mark today Lazy Fellow |
+| ⌘1 | Mark today 🏔️ Complete |
+| ⌘2 | Mark today 👀 Incomplete |
+| ⌘3 | Mark today 😴 Lazy Fellow |
 | ⌘0 | Clear today's mark |
 | ⌘[ / ⌘] | Previous / next subject |
 | ⌘← / ⌘→ | Previous / next month |
 | ⌥⌘T | Go to current month |
 
-## How to Test
+## Tests & CI
 
-### 1. Two-way sync (first milestone)
+The test suite covers storage safety and locking, midnight/whole-second normalization, streak and calendar math, emoji glyph mappings, widget Clear actions, and widget panel preference behavior. It currently has **72 tests**.
 
-1. Launch the app and add a subject (e.g. "UPSC Class").
-2. Right-click the desktop → **Edit Widgets…** → search **StudyTracker** → drag the Large widget onto the desktop.
-3. Click **✓ Complete** in the widget. The app's calendar and streak cards should update within a moment.
-4. In the app, click today's cell → choose **✗ Incomplete**. The widget's calendar, "Today:" label, and buttons should update.
-5. Press **◀ / ▶** in the widget. The app's selected subject should change; press **⌘[ / ⌘]** in the app and watch the widget follow.
+Run the same signing-free command locally:
 
-### 2. Subject management
+```bash
+xcodebuild test \
+  -project StudyTracker.xcodeproj \
+  -scheme StudyTracker \
+  -destination 'platform=macOS' \
+  -derivedDataPath build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGN_IDENTITY="" \
+  DEVELOPMENT_TEAM=""
+```
 
-1. Click **+** (or ⌘N), add "Python Learning" and "Project Work".
-2. Try adding a duplicate or empty name; inline validation should block it.
-3. Rename a subject from its row's context menu or the **⋯** menu in the header.
-4. Delete a subject: a confirmation alert must appear before anything is removed.
-5. Delete the last subject: the empty-state screen should appear; add a new one to begin again.
+The GitHub Actions workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs on pushes to `main`, pull requests, and manual dispatch. It uses GitHub's `xcode-27` runner, explicitly selects Xcode 27.2 at `/Applications/Xcode_27.2.app`, and runs the signing-free tests above. The badge at the top reflects the latest workflow run; a passing run is required for it to show passing.
 
-### 3. Calendar and streaks
+## Project layout
 
-1. Add marks on past days and today. Verify the popover changes or clears marks.
-2. Click a future date: nothing should happen (dimmed, disabled).
-3. Check the streak rule:
-   - Mark yesterday and the day before Complete, leave today unmarked → current streak is 2.
-   - Mark today Complete → current streak becomes 3.
-   - Change today to Incomplete or Lazy Fellow → current streak drops to 0; best streak remains the longest historical Complete run.
-   - Miss a past day between completed days → run breaks.
-4. Navigate months with ‹ ›; confirm the **Today** button appears when away from the current month and returns you.
-5. Swipe horizontally across the calendar or use the header arrows to switch subjects.
-6. Quit and relaunch the app; everything should persist.
+```text
+StudyTracker.xcodeproj/          App + widget targets and shared scheme
+Shared/                          Compiled into both targets
+  StudyModels.swift              DayMark (emoji mapping), Subject, StudyDocument
+  StudyCalendar.swift            Month grid, week helpers, local day keys
+  StreakEngine.swift             Current and best streak rules
+  StudyStore.swift               Locked atomic JSON store + validation
+  StudyWidgetSupport.swift       Widget actions, selection, panel preference
+StudyTracker/                    macOS app target
+  StudyTrackerApp.swift          Window scene + Study menu shortcuts
+  StudyViewModel.swift           State, file watching, widget reloads
+  ContentView.swift              Split view, sheets, errors, empty state
+  SidebarView.swift              Subject list, streaks, add/rename/delete
+  SubjectCalendarView.swift      Calendar, hover/click palette, month nav
+  DayCellView.swift              Clay date face + emoji mark
+  MarkPopoverView.swift          Four-option mark palette incl. Clear
+  SubjectEditorSheet.swift       Add / rename dialog
+  DirectoryWatcher.swift         Shared-container change watcher
+  Theme.swift                    Clay tokens, surfaces, modifiers
+  Assets.xcassets/               App icon + accent color
+StudyTrackerWidget/              WidgetKit extension
+  StudyTrackerWidget.swift       Widget declaration (Small/Medium/Large)
+  StudyWidgetView.swift          Clay widget UI + collapsible mark panel
+  StudyWidgetProvider.swift      Timeline, snapshots, empty/error states
+  StudyWidgetConfiguration.swift Subject picker (Current or pinned)
+  StudyWidgetIntents.swift       Mark, Clear, panel-toggle, subject intents
+StudyTrackerTests/               Swift Testing suite (72 tests)
+Config/                          Entitlements + widget Info.plist
+docs/assets/                     Banner + demo GIF
+docs/screenshots/                Real app and widget screenshots
+.github/workflows/ci.yml         Signing-free build/test CI
+```
 
-### 4. Pin the widget
+## Roadmap
 
-1. Right-click the widget → **Edit "StudyTracker"** → choose a specific subject.
-2. The widget should show "Pinned subject" and hide the ◀ ▶ arrows.
-3. Change subjects/marks in the app; the pinned widget should still show only that subject and update its marks.
+These are ideas under consideration, not promises or current features:
 
-### 5. Corrupt-file protection
+- iOS/iPadOS companion app and Home Screen widgets reusing the shared store and streak engine.
+- Export/import, backup, and optional iCloud sync while keeping local-first storage.
+- More statistics: monthly completion rate, longest-run history, and a year heatmap.
+- Optional daily reminders and configurable mark labels or colors while preserving the JSON schema.
+- Additional accessibility and localization passes.
 
-1. Quit the app and widget host (or quit the app).
-2. Edit `study-data.json` to contain invalid JSON (e.g. `{ broken`).
-3. Relaunch the app: an error banner appears and the invalid file must remain unchanged; the widget shows "Couldn't read data" and has no mark buttons.
-4. Restore valid JSON (or delete the file for a fresh start) and press **Retry** in the app.
+## License
 
-## Notes
-
-- The old `Untitled Project 2` files were not modified.
-- iPhone/iOS support is intentionally not included yet; the shared store and streak logic are ready to reuse in a future iOS target and widget.
+[MIT](LICENSE) © 2026 Sanskarmetri
