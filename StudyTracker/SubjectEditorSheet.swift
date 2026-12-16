@@ -35,13 +35,23 @@ struct SubjectEditorSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.textPrimary)
                 Text("Choose a clear name, like “UPSC Class” or “Python Learning”.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
             }
 
             TextField("Subject name", text: $name)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .clayInset(cornerRadius: 13, fill: Theme.clayInset)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(isFocused ? Theme.accent.opacity(0.78) : Color.clear, lineWidth: 1.3)
+                )
                 .focused($isFocused)
                 .onSubmit(submit)
                 .onChange(of: name) { _, _ in
@@ -51,27 +61,43 @@ struct SubjectEditorSheet: View {
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.circle.fill")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.warning)
             }
 
-            HStack {
+            HStack(spacing: 10) {
                 Spacer()
                 Button("Cancel") {
                     dismiss()
                 }
+                .buttonStyle(ClayPressStyle())
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .clayPill(fill: Theme.clayButton, raised: true, shadowScale: 0.35)
                 .keyboardShortcut(.cancelAction)
 
                 Button(actionTitle) {
                     submit()
                 }
+                .buttonStyle(ClayPressStyle())
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 15)
+                .padding(.vertical, 7)
+                .clayPill(
+                    fill: Theme.accent.opacity(trimmedName.isEmpty ? 0.35 : 1),
+                    raised: true,
+                    shadowScale: 0.4
+                )
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
                 .disabled(trimmedName.isEmpty)
             }
         }
         .padding(24)
         .frame(width: 400)
+        .background(Theme.clayDeep)
+        .preferredColorScheme(.dark)
         .onAppear {
             isFocused = true
         }

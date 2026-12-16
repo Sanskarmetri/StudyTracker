@@ -19,17 +19,17 @@ struct StudyTrackerApp: App {
                 .keyboardShortcut("n", modifiers: .command)
             }
             CommandMenu("Study") {
-                Button("Mark Today Complete") {
+                Button("Mark Today 🏔️ Complete") {
                     model.markTodayForSelectedSubject(.complete)
                 }
                 .keyboardShortcut("1", modifiers: .command)
 
-                Button("Mark Today Incomplete") {
+                Button("Mark Today 👀 Incomplete") {
                     model.markTodayForSelectedSubject(.incomplete)
                 }
                 .keyboardShortcut("2", modifiers: .command)
 
-                Button("Mark Today Lazy Fellow") {
+                Button("Mark Today 😴 Lazy Fellow") {
                     model.markTodayForSelectedSubject(.lazyFellow)
                 }
                 .keyboardShortcut("3", modifiers: .command)

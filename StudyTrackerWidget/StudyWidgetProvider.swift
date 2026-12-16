@@ -14,6 +14,8 @@ struct WidgetSnapshot: Equatable {
     let todayMark: DayMark?
     let currentStreak: Int
     let bestStreak: Int
+    let weekDays: [DayCell]
+    let showsMarkPanel: Bool
 
     static var sample: WidgetSnapshot {
         let now = Date()
@@ -44,7 +46,9 @@ struct WidgetSnapshot: Equatable {
             todayKey: todayKey,
             todayMark: marks[todayKey],
             currentStreak: StreakEngine.currentStreak(marks: marks, asOf: now, calendar: calendar),
-            bestStreak: StreakEngine.bestStreak(marks: marks, asOf: now, calendar: calendar)
+            bestStreak: StreakEngine.bestStreak(marks: marks, asOf: now, calendar: calendar),
+            weekDays: makeWeekDays(containing: now, calendar: calendar),
+            showsMarkPanel: false
         )
     }
 }
@@ -54,6 +58,7 @@ struct StudyWidgetEntry: TimelineEntry {
         case ready(WidgetSnapshot)
         case empty
         case failed(String)
+        case missingPinned(name: String)
     }
 
     let date: Date
@@ -96,38 +101,75 @@ struct StudyWidgetProvider: AppIntentTimelineProvider {
         case .missing:
             return StudyWidgetEntry(date: date, content: .empty)
         case .loaded(let document):
-            guard !document.subjects.isEmpty else {
-                return StudyWidgetEntry(date: date, content: .empty)
-            }
+            let selection = document.widgetSubjectSelection(
+                requestedID: configuration.subject.id,
+                requestedName: configuration.subject.name
+            )
 
-            let requestedID = configuration.subject.id
-            let fixedSubject: Subject? = requestedID == SubjectChoiceEntity.autoID
-                ? nil
-                : document.subjects.first { $0.id.uuidString == requestedID }
-            let isFixed = fixedSubject != nil
+            let subject: Subject
+            let isFixed: Bool
+            let index: Int
+            let totalSubjects: Int
 
-            guard let subject = fixedSubject ?? document.effectiveSelectedSubject else {
+            switch selection {
+            case .empty:
                 return StudyWidgetEntry(date: date, content: .empty)
+            case .missingPinned(let name):
+                return StudyWidgetEntry(date: date, content: .missingPinned(name: name))
+            case .current(let selected, let selectedIndex, let total):
+                subject = selected
+                isFixed = false
+                index = selectedIndex
+                totalSubjects = total
+            case .pinned(let pinned, let pinnedIndex, let total):
+                subject = pinned
+                isFixed = true
+                index = pinnedIndex
+                totalSubjects = total
             }
 
             let calendar = Calendar.autoupdatingCurrent
-            let index = document.index(of: subject.id) ?? 0
             let todayKey = StudyCalendar.dayKey(for: date, calendar: calendar)
+            let showsMarkPanel = StudyWidgetPanelPreference.isOpen(
+                defaults: StudyWidgetPanelPreference.defaults()
+            )
             let snapshot = WidgetSnapshot(
                 subjectID: subject.id,
                 subjectName: subject.name,
                 isFixed: isFixed,
-                canSwitch: !isFixed && document.subjects.count > 1,
+                canSwitch: !isFixed && totalSubjects > 1,
                 position: index + 1,
-                totalSubjects: document.subjects.count,
+                totalSubjects: totalSubjects,
                 monthGrid: StudyCalendar.monthGrid(for: date, now: date, calendar: calendar),
                 marks: subject.marks,
                 todayKey: todayKey,
                 todayMark: subject.marks[todayKey],
                 currentStreak: StreakEngine.currentStreak(marks: subject.marks, asOf: date, calendar: calendar),
-                bestStreak: StreakEngine.bestStreak(marks: subject.marks, asOf: date, calendar: calendar)
+                bestStreak: StreakEngine.bestStreak(marks: subject.marks, asOf: date, calendar: calendar),
+                weekDays: makeWeekDays(containing: date, calendar: calendar),
+                showsMarkPanel: showsMarkPanel
             )
             return StudyWidgetEntry(date: date, content: .ready(snapshot))
         }
+    }
+}
+
+
+/// Seven local calendar days containing `date`, used by the compact medium widget.
+private func makeWeekDays(containing date: Date, calendar: Calendar) -> [DayCell] {
+    let today = calendar.startOfDay(for: date)
+    let weekday = calendar.component(.weekday, from: today)
+    let offset = (weekday - calendar.firstWeekday + 7) % 7
+    guard let weekStart = calendar.date(byAdding: .day, value: -offset, to: today) else { return [] }
+    return (0..<7).compactMap { index in
+        guard let raw = calendar.date(byAdding: .day, value: index, to: weekStart) else { return nil }
+        let day = calendar.startOfDay(for: raw)
+        return DayCell(
+            id: StudyCalendar.dayKey(for: day, calendar: calendar),
+            date: day,
+            dayNumber: calendar.component(.day, from: day),
+            isFuture: day > today,
+            isToday: calendar.isDate(day, inSameDayAs: today)
+        )
     }
 }

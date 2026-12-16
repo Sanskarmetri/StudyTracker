@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 enum StudyStoreError: LocalizedError, Equatable {
     case containerUnavailable
@@ -49,6 +50,15 @@ enum StudyStore {
     static let fileName = "study-data.json"
     static let maximumNameLength = 40
 
+    /// Seeded only when the data file does not exist yet (first launch).
+    static let defaultSubjectNames: [String] = [
+        "UPSC Class",
+        "Python Learning",
+        "Project Work",
+        "UPSC Notes",
+        "Exam Study"
+    ]
+
     // MARK: - Locations
 
     static func containerURL(fileManager: FileManager = .default) -> URL? {
@@ -57,6 +67,14 @@ enum StudyStore {
 
     static func dataFileURL(fileManager: FileManager = .default) -> URL? {
         containerURL(fileManager: fileManager)?.appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    /// Sidecar file used solely with `flock(2)` to serialize app/widget mutations.
+    /// The user data remains in the single `study-data.json` file.
+    static func lockFileURL(for dataFileURL: URL) -> URL {
+        dataFileURL
+            .deletingLastPathComponent()
+            .appendingPathComponent(".\(dataFileURL.lastPathComponent).lock", isDirectory: false)
     }
 
     // MARK: - Codec
@@ -75,7 +93,7 @@ enum StudyStore {
     }
 
     static func encode(_ document: StudyDocument) throws -> Data {
-        try makeEncoder().encode(document)
+        try makeEncoder().encode(document.normalizedForPersistence())
     }
 
     static func decode(_ data: Data) throws -> StudyDocument {
@@ -83,7 +101,66 @@ enum StudyStore {
         guard document.schemaVersion <= StudyDocument.currentSchemaVersion else {
             throw StudyStoreError.unreadableData("The file uses a newer schema version (\(document.schemaVersion)).")
         }
+        guard document.schemaVersion >= 1 else {
+            throw StudyStoreError.unreadableData("The file uses an unsupported schema version (\(document.schemaVersion)).")
+        }
         return document
+    }
+
+    // MARK: - Locking
+
+    /// Runs `body` while holding an exclusive advisory lock on a sidecar file.
+    /// The lock is held across the complete read → modify → atomic write cycle so
+    /// the app and widget cannot lose each other's updates. `flock(2)` locks are
+    /// kernel-managed and work across both threads and processes.
+    private static func withExclusiveLock<T>(
+        at dataFileURL: URL,
+        fileManager: FileManager,
+        _ body: () -> Result<T, StudyStoreError>
+    ) -> Result<T, StudyStoreError> {
+        let directory = dataFileURL.deletingLastPathComponent()
+        if !fileManager.fileExists(atPath: directory.path) {
+            do {
+                try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            } catch {
+                return .failure(.writeFailed("Couldn't create the data directory. \(error.localizedDescription)"))
+            }
+        }
+
+        let lockURL = lockFileURL(for: dataFileURL)
+        let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
+        guard descriptor >= 0 else {
+            return .failure(.writeFailed("Couldn't open the data lock. \(posixErrorDescription())"))
+        }
+
+        guard acquireExclusiveLock(descriptor) else {
+            let detail = posixErrorDescription()
+            close(descriptor)
+            return .failure(.writeFailed("Couldn't acquire the data lock. \(detail)"))
+        }
+
+        defer {
+            _ = flock(descriptor, LOCK_UN)
+            close(descriptor)
+        }
+
+        return body()
+    }
+
+    private static func acquireExclusiveLock(_ descriptor: Int32) -> Bool {
+        while true {
+            if flock(descriptor, LOCK_EX) == 0 {
+                return true
+            }
+            if errno == EINTR {
+                continue
+            }
+            return false
+        }
+    }
+
+    private static func posixErrorDescription() -> String {
+        String(cString: strerror(errno))
     }
 
     // MARK: - Reading
@@ -139,7 +216,9 @@ enum StudyStore {
     }
 
     /// Reads the latest file from disk, applies `change`, and writes the result atomically.
-    /// Returns the updated document on success.
+    /// The complete read → modify → write cycle runs under an exclusive interprocess lock,
+    /// so simultaneous app and widget mutations cannot discard each other's changes.
+    /// Returns the persisted (timestamp-normalized) document on success.
     private static func mutate(
         at url: URL? = StudyStore.dataFileURL(),
         fileManager: FileManager = .default,
@@ -147,6 +226,16 @@ enum StudyStore {
     ) -> Result<StudyDocument, StudyStoreError> {
         guard let url else { return .failure(.containerUnavailable) }
 
+        return withExclusiveLock(at: url, fileManager: fileManager) {
+            mutateWhileLocked(at: url, fileManager: fileManager, change)
+        }
+    }
+
+    private static func mutateWhileLocked(
+        at url: URL,
+        fileManager: FileManager,
+        _ change: (inout StudyDocument) -> StudyStoreError?
+    ) -> Result<StudyDocument, StudyStoreError> {
         switch read(from: url, fileManager: fileManager) {
         case .failed(let message):
             return .failure(.unreadableData(message))
@@ -155,48 +244,59 @@ enum StudyStore {
                 return .failure(error)
             }
             document.updatedAt = Date()
-            switch write(document, to: url, fileManager: fileManager) {
-            case .success:
-                return .success(document)
-            case .failure(let error):
-                return .failure(error)
-            }
+            return persist(document, to: url, fileManager: fileManager)
         case .missing:
             var document = StudyDocument()
             if let error = change(&document) {
                 return .failure(error)
             }
             document.updatedAt = Date()
-            switch write(document, to: url, fileManager: fileManager) {
-            case .success:
-                return .success(document)
-            case .failure(let error):
-                return .failure(error)
-            }
+            return persist(document, to: url, fileManager: fileManager)
+        }
+    }
+
+    private static func persist(
+        _ document: StudyDocument,
+        to url: URL,
+        fileManager: FileManager
+    ) -> Result<StudyDocument, StudyStoreError> {
+        let normalized = document.normalizedForPersistence()
+        switch write(normalized, to: url, fileManager: fileManager) {
+        case .success:
+            return .success(normalized)
+        case .failure(let error):
+            return .failure(error)
         }
     }
 
     // MARK: - Initialization
 
-    /// Creates an empty data file when none exists. An existing but unreadable file is never replaced.
+    static func makeInitialDocument(now: Date = Date()) -> StudyDocument {
+        let subjects = defaultSubjectNames.map { Subject(name: $0, createdAt: now) }
+        return StudyDocument(
+            subjects: subjects,
+            selectedSubjectID: subjects.first?.id,
+            updatedAt: now
+        ).normalizedForPersistence()
+    }
+
+    /// Loads the existing data file or, only when it genuinely does not exist, creates
+    /// a first-launch file containing the default subjects. An existing empty document
+    /// is left empty; an existing unreadable/corrupt file is never replaced.
     static func loadOrCreateInitialFile(
         at url: URL? = StudyStore.dataFileURL(),
         fileManager: FileManager = .default
     ) -> Result<StudyDocument, StudyStoreError> {
         guard let url else { return .failure(.containerUnavailable) }
 
-        switch read(from: url, fileManager: fileManager) {
-        case .loaded(let document):
-            return .success(document)
-        case .failed(let message):
-            return .failure(.unreadableData(message))
-        case .missing:
-            let document = StudyDocument()
-            switch write(document, to: url, fileManager: fileManager) {
-            case .success:
+        return withExclusiveLock(at: url, fileManager: fileManager) {
+            switch read(from: url, fileManager: fileManager) {
+            case .loaded(let document):
                 return .success(document)
-            case .failure(let error):
-                return .failure(error)
+            case .failed(let message):
+                return .failure(.unreadableData(message))
+            case .missing:
+                return persist(makeInitialDocument(), to: url, fileManager: fileManager)
             }
         }
     }

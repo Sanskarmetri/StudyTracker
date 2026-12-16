@@ -1,74 +1,90 @@
 import SwiftUI
 
-/// Popover that appears when a date in the calendar is clicked.
+/// Puffy clay options that appear when hovering a past/today date or clicking it.
 struct MarkPopoverView: View {
     let date: Date
     let currentMark: DayMark?
     let onSelect: (DayMark?) -> Void
 
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 4)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(StudyCalendar.dayTitle(for: date))
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                Text("How did this day go?")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.textPrimary)
+                Text("Choose a mark")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
             }
 
-            VStack(spacing: 5) {
+            LazyVGrid(columns: columns, spacing: 7) {
                 ForEach(DayMark.allCases) { mark in
-                    Button {
-                        onSelect(mark)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Text(mark.glyph)
-                                .font(.system(size: 15, weight: .bold, design: .rounded))
-                                .foregroundStyle(mark == .lazyFellow ? Color.primary : Theme.color(for: mark))
-                                .frame(width: 28, height: 28)
-                                .background(Theme.color(for: mark).opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            Text(mark.title)
-                                .font(.system(size: 13, weight: .medium))
-                            Spacer()
-                            if currentMark == mark {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(Theme.color(for: mark))
-                            }
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(
-                            currentMark == mark ? Theme.color(for: mark).opacity(0.13) : Color.primary.opacity(0.04),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    markOption(mark)
                 }
-            }
-
-            if currentMark != nil {
-                Divider().opacity(0.6)
-                Button {
-                    onSelect(nil)
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "eraser")
-                            .font(.system(size: 12, weight: .semibold))
-                            .frame(width: 28, height: 24)
-                        Text("Clear mark")
-                            .font(.system(size: 13, weight: .medium))
-                        Spacer()
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                clearOption
             }
         }
         .padding(14)
-        .frame(width: 238)
+        .frame(width: 282)
+        .background(Theme.clayDeep)
+        .preferredColorScheme(.dark)
+    }
+
+    private func markOption(_ mark: DayMark) -> some View {
+        let isCurrent = currentMark == mark
+        return Button {
+            onSelect(mark)
+        } label: {
+            VStack(spacing: 5) {
+                Text(mark.glyph)
+                    .font(.system(size: 19))
+                    .frame(width: 42, height: 42)
+                    .clayCircle(
+                        fill: isCurrent ? Theme.color(for: mark) : Theme.clayButton,
+                        raised: true,
+                        shadowScale: 0.34
+                    )
+                    .overlay {
+                        if isCurrent {
+                            Circle()
+                                .strokeBorder(Color.white.opacity(0.55), lineWidth: 1.2)
+                        }
+                    }
+                Text(mark.title)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(isCurrent ? Theme.textPrimary : Theme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ClayPressStyle())
+        .accessibilityLabel("\(mark.title), \(mark.glyph)")
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+
+    private var clearOption: some View {
+        Button {
+            onSelect(nil)
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: "eraser.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 42, height: 42)
+                    .clayCircle(fill: Theme.clayButton, raised: true, shadowScale: 0.34)
+                Text("Clear")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ClayPressStyle())
+        .accessibilityLabel("Clear mark")
     }
 }

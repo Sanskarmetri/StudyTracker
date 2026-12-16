@@ -5,54 +5,14 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Subjects")
-                    .font(.system(size: 11, weight: .bold))
-                    .tracking(0.9)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    model.isAddingSubject = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .bold))
-                        .frame(width: 26, height: 26)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.accent)
-                .background(Theme.accent.opacity(0.14), in: Circle())
-                .help("Add subject (⌘N)")
-                .accessibilityLabel("Add subject")
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 18)
-            .padding(.bottom, 10)
+            brandHeader
+            subjectHeader
 
             if model.document.subjects.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "book.closed.fill")
-                        .font(.system(size: 26))
-                        .foregroundStyle(Theme.accent.opacity(0.75))
-                    Text("No subjects yet")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Add your first subject to start a streak.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button("Add Subject") {
-                        model.isAddingSubject = true
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
-                    .controlSize(.small)
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 26)
-                Spacer()
+                emptyState
             } else {
                 ScrollView {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         ForEach(model.document.subjects) { subject in
                             SubjectRowView(
                                 subject: subject,
@@ -74,26 +34,134 @@ struct SidebarView: View {
                         }
                     }
                     .padding(.horizontal, 10)
+                    .padding(.top, 2)
                     .padding(.bottom, 16)
                 }
+                .scrollIndicators(.hidden)
             }
 
             if !model.document.subjects.isEmpty {
-                Divider().opacity(0.5)
-                HStack(spacing: 7) {
-                    Image(systemName: "hand.draw")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    Text("Swipe or use ◀ ▶ to switch subjects")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                footerHint
             }
         }
-        .frame(minWidth: 236, idealWidth: 252, maxWidth: 300)
+        .background(Theme.sidebar.ignoresSafeArea())
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Color.white.opacity(0.055))
+                .frame(width: 1)
+                .ignoresSafeArea()
+        }
+    }
+
+    private var brandHeader: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "calendar.badge.checkmark")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(width: 36, height: 36)
+                .clayCircle(fill: Theme.accent, raised: true, shadowScale: 0.48)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("StudyTracker")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.textPrimary)
+                Text("Daily activity")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 16)
+        .padding(.bottom, 14)
+    }
+
+    private var subjectHeader: some View {
+        HStack(spacing: 7) {
+            Text("SUBJECTS")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.9)
+                .foregroundStyle(Theme.textTertiary)
+
+            Text("\(model.document.subjects.count)")
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .clayPill(fill: Theme.clayDeep, raised: false, shadowScale: 0.2)
+
+            Spacer(minLength: 0)
+
+            Button {
+                model.isAddingSubject = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.black)
+                    .frame(width: 27, height: 27)
+                    .clayCircle(fill: Theme.accent, raised: true, shadowScale: 0.4)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(ClayPressStyle())
+            .help("Add subject (⌘N)")
+            .accessibilityLabel("Add subject")
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "book.closed.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 52, height: 52)
+                .clayCircle(fill: Theme.clayRaised, raised: true, shadowScale: 0.45)
+            Text("No subjects yet")
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(Theme.textPrimary)
+            Text("Add your first subject to start a streak.")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+            Button("Add Subject") {
+                model.isAddingSubject = true
+            }
+            .buttonStyle(ClayPressStyle())
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .clayPill(fill: Theme.accent, raised: true, shadowScale: 0.4)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 26)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var footerHint: some View {
+        VStack(spacing: 0) {
+            LinearGradient(
+                colors: [Color.black.opacity(0.45), Color.white.opacity(0.055), Color.black.opacity(0.2)],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(height: 1)
+
+            HStack(spacing: 7) {
+                Image(systemName: "hand.draw")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.textTertiary)
+                Text("Swipe or use ◀ ▶")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+        }
     }
 }
 
@@ -104,37 +172,50 @@ struct SubjectRowView: View {
 
     @State private var isHovering = false
 
-    private var badgeColor: Color {
-        Theme.subjectColor(for: subject.name)
-    }
-
     private var initial: String {
         String(subject.name.prefix(1)).uppercased()
     }
 
+    private var rowFill: Color {
+        if isSelected {
+            return isHovering ? Theme.claySelectedHover : Theme.claySelected
+        }
+        if isHovering {
+            return Theme.clayRaised
+        }
+        return Theme.clayDeep
+    }
+
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(isSelected ? badgeColor : badgeColor.opacity(0.2))
-                Text(initial.isEmpty ? "•" : initial)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(isSelected ? Color.white : badgeColor)
-            }
-            .frame(width: 32, height: 32)
+            Text(initial.isEmpty ? "•" : initial)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(isSelected ? .black : Theme.textPrimary)
+                .frame(width: 32, height: 32)
+                .clayCircle(
+                    fill: isSelected ? Theme.accent : Theme.clayButton,
+                    raised: true,
+                    shadowScale: 0.32
+                )
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(subject.name)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 if currentStreak > 0 {
-                    Text("🔥 \(currentStreak) \(currentStreak == 1 ? "day" : "days")")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Color.orange.opacity(0.95))
+                    HStack(spacing: 4) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(Theme.incomplete)
+                        Text("\(currentStreak) \(currentStreak == 1 ? "day" : "days")")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 } else {
                     Text("No active streak")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
             }
 
@@ -142,29 +223,25 @@ struct SubjectRowView: View {
 
             if isSelected {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Theme.accent)
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(rowBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.vertical, 9)
+        .clayRoundedRect(
+            cornerRadius: 15,
+            fill: rowFill,
+            raised: isSelected || isHovering,
+            shadowScale: isSelected ? 0.36 : 0.28
+        )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? Theme.accent.opacity(0.35) : Color.clear, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(isSelected ? Theme.accent.opacity(0.52) : Color.white.opacity(0.05), lineWidth: 1)
         )
         .onHover { hovering in
             isHovering = hovering
         }
-    }
-
-    private var rowBackground: Color {
-        if isSelected {
-            return Theme.accent.opacity(0.14)
-        }
-        if isHovering {
-            return Color.primary.opacity(0.05)
-        }
-        return Color.clear
+        .animation(.easeOut(duration: 0.14), value: isHovering)
     }
 }

@@ -37,6 +37,9 @@ final class StudyViewModel: ObservableObject {
             logger.error("Initial load failed: \(error.localizedDescription, privacy: .public)")
         }
         isLoaded = true
+        // Keeps a widget that was added before first launch in sync with the seeded file
+        // (or with the error state if the existing file could not be read).
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func reloadFromDisk() {

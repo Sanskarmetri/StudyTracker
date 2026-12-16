@@ -1,21 +1,50 @@
 import SwiftUI
 
+extension Color {
+    init(hex: UInt32, opacity: Double = 1) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: opacity
+        )
+    }
+}
+
+enum StudyLayoutMode: Equatable {
+    case compact
+    case standard
+    case wide
+
+    var isCompact: Bool { self == .compact }
+}
+
 enum Theme {
-    static let accent = Color(red: 0.36, green: 0.33, blue: 0.95)
-    static let accentSecondary = Color(red: 0.56, green: 0.38, blue: 0.96)
+    // Opaque near-black shell with soft, dark clay surfaces.
+    static let background = Color(hex: 0x0C0C0E)
+    static let sidebar = Color(hex: 0x151518)
+    static let clayCard = Color(hex: 0x1E1E22)
+    static let clayDeep = Color(hex: 0x161619)
+    static let clayRaised = Color(hex: 0x29292F)
+    static let clayButton = Color(hex: 0x26262B)
+    static let clayInset = Color(hex: 0x101013)
+    static let clayHover = Color(hex: 0x313138)
+    static let claySelected = Color(hex: 0x2C3420)
+    static let claySelectedHover = Color(hex: 0x333C25)
 
-    static let complete = Color(red: 0.15, green: 0.67, blue: 0.39)
-    static let incomplete = Color(red: 0.51, green: 0.54, blue: 0.61)
-    static let lazyFellow = Color(red: 0.96, green: 0.57, blue: 0.16)
+    static let textPrimary = Color(hex: 0xF5F5F7)
+    static let textSecondary = Color(hex: 0xABABB5)
+    static let textTertiary = Color(hex: 0x74747F)
 
-    static let subjectPalette: [Color] = [
-        Color(red: 0.36, green: 0.33, blue: 0.95),
-        Color(red: 0.15, green: 0.62, blue: 0.62),
-        Color(red: 0.92, green: 0.45, blue: 0.35),
-        Color(red: 0.80, green: 0.45, blue: 0.88),
-        Color(red: 0.25, green: 0.55, blue: 0.90),
-        Color(red: 0.86, green: 0.62, blue: 0.16)
-    ]
+    static let accent = Color(hex: 0xD4FF4F)
+    static let complete = Color(hex: 0xD4FF4F)
+    static let incomplete = Color(hex: 0xE8553A)
+    static let lazyFellow = Color(hex: 0xFFB84D)
+    static let unmarked = Color(hex: 0x303036)
+    static let future = Color(hex: 0x202024)
+    static let selection = Color(hex: 0xF5F5F7)
+    static let warning = Color(hex: 0xFF9F5A)
 
     static func color(for mark: DayMark?) -> Color {
         switch mark {
@@ -26,52 +55,279 @@ enum Theme {
         case .lazyFellow:
             return lazyFellow
         case nil:
-            return Color.secondary
+            return unmarked
         }
     }
 
-    static func subjectColor(for name: String) -> Color {
-        let total = name.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        let palette = subjectPalette
-        guard !palette.isEmpty else { return accent }
-        return palette[total % palette.count]
+    static func textColor(for mark: DayMark?) -> Color {
+        mark == nil ? textPrimary : .black
+    }
+
+    static func layoutMode(for detailWidth: CGFloat) -> StudyLayoutMode {
+        if detailWidth < 820 { return .compact }
+        if detailWidth >= 1100 { return .wide }
+        return .standard
     }
 }
 
+/// Opaque near-black app background with very soft ambient depth. No wallpaper
+/// sampling or backdrop blur is used.
 struct AppBackground: View {
     var body: some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor)
-            LinearGradient(
-                colors: [
-                    Theme.accent.opacity(0.10),
-                    Color.clear,
-                    Theme.accentSecondary.opacity(0.08)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+            Theme.background
+            RadialGradient(
+                colors: [Color(hex: 0x1C1C21).opacity(0.85), Color.clear],
+                center: .topLeading,
+                startRadius: 20,
+                endRadius: 640
+            )
+            RadialGradient(
+                colors: [Color(hex: 0x151519).opacity(0.85), Color.clear],
+                center: .bottomTrailing,
+                startRadius: 30,
+                endRadius: 700
             )
         }
         .ignoresSafeArea()
     }
 }
 
-private struct CardBackground: ViewModifier {
+// MARK: - Clay surface
+
+private struct ClaySurface<S: InsettableShape>: View {
+    let shape: S
+    let fill: Color
+    let raised: Bool
+    let shadowScale: CGFloat
+
+    var body: some View {
+        shape
+            .fill(
+                fill
+                    .shadow(
+                        .inner(
+                            color: Color.white.opacity(raised ? 0.16 : 0.08),
+                            radius: raised ? 2.2 : 1.2,
+                            x: -1.2,
+                            y: -1.2
+                        )
+                    )
+                    .shadow(
+                        .inner(
+                            color: Color.black.opacity(raised ? 0.42 : 0.25),
+                            radius: raised ? 4.5 : 2.5,
+                            x: 1.8,
+                            y: 2.4
+                        )
+                    )
+            )
+            .overlay {
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(raised ? 0.13 : 0.06),
+                            Color.white.opacity(0.015),
+                            Color.black.opacity(raised ? 0.16 : 0.08)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(raised ? 0.24 : 0.12),
+                            Color.white.opacity(0.04),
+                            Color.black.opacity(raised ? 0.42 : 0.20)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.1
+                )
+            }
+            .shadow(
+                color: Color.black.opacity(raised ? 0.55 : 0.30),
+                radius: (raised ? 14 : 5) * shadowScale,
+                x: (raised ? 8 : 2) * shadowScale,
+                y: (raised ? 10 : 3) * shadowScale
+            )
+            .shadow(
+                color: Color.white.opacity(raised ? 0.035 : 0.02),
+                radius: 4 * shadowScale,
+                x: -2 * shadowScale,
+                y: -2 * shadowScale
+            )
+    }
+}
+
+/// Recessed dark clay for inputs and wells.
+private struct ClayInsetModifier: ViewModifier {
     let cornerRadius: CGFloat
+    let fill: Color
 
     func body(content: Content) -> some View {
-        content
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content.background {
+            shape
+                .fill(fill)
+                .overlay {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [Color.black.opacity(0.35), Color.white.opacity(0.035)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                }
+                .overlay {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [Color.black.opacity(0.55), Color.white.opacity(0.08)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+                }
+        }
+    }
+}
+
+private struct ClayCardModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    let fill: Color
+    let raised: Bool
+    let shadowScale: CGFloat
+
+    func body(content: Content) -> some View {
+        content.background {
+            ClaySurface(
+                shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                fill: fill,
+                raised: raised,
+                shadowScale: shadowScale
             )
-            .shadow(color: Color.black.opacity(0.08), radius: 14, x: 0, y: 6)
+        }
+    }
+}
+
+private struct ClayPillModifier: ViewModifier {
+    let fill: Color
+    let raised: Bool
+    let shadowScale: CGFloat
+
+    func body(content: Content) -> some View {
+        content.background {
+            ClaySurface(
+                shape: Capsule(style: .continuous),
+                fill: fill,
+                raised: raised,
+                shadowScale: shadowScale
+            )
+        }
+    }
+}
+
+private struct ClayCircleModifier: ViewModifier {
+    let fill: Color
+    let raised: Bool
+    let shadowScale: CGFloat
+
+    func body(content: Content) -> some View {
+        content.background {
+            ClaySurface(
+                shape: Circle(),
+                fill: fill,
+                raised: raised,
+                shadowScale: shadowScale
+            )
+        }
+    }
+}
+
+private struct ClayRoundedRectModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    let fill: Color
+    let raised: Bool
+    let shadowScale: CGFloat
+
+    func body(content: Content) -> some View {
+        content.background {
+            ClaySurface(
+                shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+                fill: fill,
+                raised: raised,
+                shadowScale: shadowScale
+            )
+        }
+    }
+}
+
+struct ClayPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.95
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .brightness(configuration.isPressed ? -0.035 : 0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
 extension View {
-    func card(cornerRadius: CGFloat = 18) -> some View {
-        modifier(CardBackground(cornerRadius: cornerRadius))
+    func clayCard(
+        cornerRadius: CGFloat = 22,
+        fill: Color = Theme.clayCard,
+        raised: Bool = true,
+        shadowScale: CGFloat = 1
+    ) -> some View {
+        modifier(
+            ClayCardModifier(
+                cornerRadius: cornerRadius,
+                fill: fill,
+                raised: raised,
+                shadowScale: shadowScale
+            )
+        )
+    }
+
+    func clayPill(
+        fill: Color = Theme.clayRaised,
+        raised: Bool = true,
+        shadowScale: CGFloat = 0.42
+    ) -> some View {
+        modifier(ClayPillModifier(fill: fill, raised: raised, shadowScale: shadowScale))
+    }
+
+    func clayCircle(
+        fill: Color = Theme.clayRaised,
+        raised: Bool = true,
+        shadowScale: CGFloat = 0.38
+    ) -> some View {
+        modifier(ClayCircleModifier(fill: fill, raised: raised, shadowScale: shadowScale))
+    }
+
+    func clayRoundedRect(
+        cornerRadius: CGFloat = 16,
+        fill: Color = Theme.clayCard,
+        raised: Bool = true,
+        shadowScale: CGFloat = 0.35
+    ) -> some View {
+        modifier(
+            ClayRoundedRectModifier(
+                cornerRadius: cornerRadius,
+                fill: fill,
+                raised: raised,
+                shadowScale: shadowScale
+            )
+        )
+    }
+
+    func clayInset(cornerRadius: CGFloat = 12, fill: Color = Theme.clayInset) -> some View {
+        modifier(ClayInsetModifier(cornerRadius: cornerRadius, fill: fill))
     }
 }

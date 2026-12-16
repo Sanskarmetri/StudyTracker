@@ -22,9 +22,9 @@ enum DayMark: String, Codable, CaseIterable, Identifiable, Sendable {
     var glyph: String {
         switch self {
         case .complete:
-            return "✓"
+            return "🏔️"
         case .incomplete:
-            return "✗"
+            return "👀"
         case .lazyFellow:
             return "😴"
         }
@@ -96,6 +96,24 @@ struct StudyDocument: Codable, Equatable, Sendable {
     var effectiveSelectedSubject: Subject? {
         guard let id = effectiveSelectedSubjectID else { return nil }
         return subject(withID: id)
+    }
+
+    /// ISO-8601 encoding persisted by `StudyStore` has whole-second precision.
+    /// Normalize in-memory timestamps to the same precision so the document a
+    /// mutation returns is exactly the document a later read will decode.
+    func normalizedForPersistence() -> StudyDocument {
+        var normalized = self
+        normalized.updatedAt = normalized.updatedAt.wholeSeconds
+        for index in normalized.subjects.indices {
+            normalized.subjects[index].createdAt = normalized.subjects[index].createdAt.wholeSeconds
+        }
+        return normalized
+    }
+}
+
+private extension Date {
+    var wholeSeconds: Date {
+        Date(timeIntervalSince1970: timeIntervalSince1970.rounded(.down))
     }
 }
 

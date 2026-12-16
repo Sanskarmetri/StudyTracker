@@ -18,6 +18,13 @@
 			remoteGlobalIDString = A50000000000000000000002;
 			remoteInfo = StudyTrackerWidget;
 		};
+		A70000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A50000000000000000000001;
+			remoteInfo = StudyTracker;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -40,6 +47,7 @@
 		A30000000000000000000003 /* StudyTracker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = StudyTracker.entitlements; sourceTree = "<group>"; };
 		A30000000000000000000004 /* StudyTrackerWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = StudyTrackerWidget.entitlements; sourceTree = "<group>"; };
 		A30000000000000000000005 /* StudyTrackerWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "StudyTrackerWidget-Info.plist"; sourceTree = "<group>"; };
+		A30000000000000000000006 /* StudyTrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StudyTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -56,6 +64,11 @@
 		A20000000000000000000003 /* StudyTrackerWidget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = StudyTrackerWidget;
+			sourceTree = "<group>";
+		};
+		A20000000000000000000004 /* StudyTrackerTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StudyTrackerTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -75,6 +88,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A60000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -84,6 +104,7 @@
 				A20000000000000000000001 /* Shared */,
 				A20000000000000000000002 /* StudyTracker */,
 				A20000000000000000000003 /* StudyTrackerWidget */,
+				A20000000000000000000004 /* StudyTrackerTests */,
 				A10000000000000000000004 /* Config */,
 				A10000000000000000000003 /* Products */,
 			);
@@ -94,6 +115,7 @@
 			children = (
 				A30000000000000000000001 /* StudyTracker.app */,
 				A30000000000000000000002 /* StudyTrackerWidget.appex */,
+				A30000000000000000000006 /* StudyTrackerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -126,8 +148,8 @@
 				A70000000000000000000001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				A20000000000000000000002 /* StudyTracker */,
 				A20000000000000000000001 /* Shared */,
+				A20000000000000000000002 /* StudyTracker */,
 			);
 			name = StudyTracker;
 			packageProductDependencies = (
@@ -149,8 +171,8 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A20000000000000000000003 /* StudyTrackerWidget */,
 				A20000000000000000000001 /* Shared */,
+				A20000000000000000000003 /* StudyTrackerWidget */,
 			);
 			name = StudyTrackerWidget;
 			packageProductDependencies = (
@@ -158,6 +180,30 @@
 			productName = StudyTrackerWidget;
 			productReference = A30000000000000000000002 /* StudyTrackerWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		A50000000000000000000003 /* StudyTrackerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A80000000000000000000004 /* Build configuration list for PBXNativeTarget "StudyTrackerTests" */;
+			buildPhases = (
+				A60000000000000000000021 /* Sources */,
+				A60000000000000000000022 /* Frameworks */,
+				A60000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A70000000000000000000004 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A20000000000000000000001 /* Shared */,
+				A20000000000000000000004 /* StudyTrackerTests */,
+			);
+			name = StudyTrackerTests;
+			packageProductDependencies = (
+			);
+			productName = StudyTrackerTests;
+			productReference = A30000000000000000000006 /* StudyTrackerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -173,6 +219,9 @@
 						CreatedOnToolsVersion = 27.2;
 					};
 					A50000000000000000000002 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					A50000000000000000000003 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -193,6 +242,7 @@
 			targets = (
 				A50000000000000000000001 /* StudyTracker */,
 				A50000000000000000000002 /* StudyTrackerWidget */,
+				A50000000000000000000003 /* StudyTrackerTests */,
 			);
 		};
 /* End PBXProject section */
@@ -206,6 +256,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A60000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A60000000000000000000023 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -229,6 +286,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A60000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -236,6 +300,11 @@
 			isa = PBXTargetDependency;
 			target = A50000000000000000000002 /* StudyTrackerWidget */;
 			targetProxy = A70000000000000000000002 /* PBXContainerItemProxy */;
+		};
+		A70000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A50000000000000000000001 /* StudyTracker */;
+			targetProxy = A70000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -479,6 +548,38 @@
 			};
 			name = Release;
 		};
+		A90000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WXM6M3SVSD;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sanskarmetri.studytracker.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Debug;
+		};
+		A90000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WXM6M3SVSD;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sanskarmetri.studytracker.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -505,6 +606,15 @@
 			buildConfigurations = (
 				A90000000000000000000005 /* Debug */,
 				A90000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A80000000000000000000004 /* Build configuration list for PBXNativeTarget "StudyTrackerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A90000000000000000000007 /* Debug */,
+				A90000000000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

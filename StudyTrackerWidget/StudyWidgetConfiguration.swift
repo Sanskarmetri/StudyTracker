@@ -5,7 +5,7 @@ import Foundation
 /// A subject choice for the widget configuration picker.
 /// The special `.automatic` choice follows the shared selected subject and enables ◀ ▶.
 struct SubjectChoiceEntity: AppEntity {
-    static let autoID = "__auto__"
+    static let autoID = StudyWidgetChoice.automaticID
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Subject"
     static var defaultQuery = SubjectChoiceQuery()
@@ -17,7 +17,7 @@ struct SubjectChoiceEntity: AppEntity {
         DisplayRepresentation(title: "\(name)")
     }
 
-    static let automatic = SubjectChoiceEntity(id: autoID, name: "Current Subject (use ◀ ▶)")
+    static let automatic = SubjectChoiceEntity(id: autoID, name: StudyWidgetChoice.automaticName)
 }
 
 struct SubjectChoiceQuery: EntityQuery {
@@ -29,6 +29,11 @@ struct SubjectChoiceQuery: EntityQuery {
                 result.append(.automatic)
             } else if let match = subjects.first(where: { $0.id.uuidString == identifier }) {
                 result.append(SubjectChoiceEntity(id: identifier, name: match.name))
+            } else {
+                // Keep the stored pin alive long enough for the provider to show an
+                // explicit "pinned subject unavailable" state instead of silently
+                // falling back to the default/current subject.
+                result.append(SubjectChoiceEntity(id: identifier, name: StudyWidgetChoice.unavailableName))
             }
         }
         return result

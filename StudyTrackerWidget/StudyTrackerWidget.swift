@@ -13,7 +13,7 @@ struct StudyTrackerWidget: Widget {
         }
         .configurationDisplayName("StudyTracker")
         .description("Subject calendar, streaks and one-tap marking.")
-        .supportedFamilies([.systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
 }
