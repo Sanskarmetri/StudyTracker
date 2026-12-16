@@ -71,6 +71,36 @@ open build/DerivedData/Build/Products/Debug/StudyTracker.app
 
 > If you fork this project and use your own signing identity, update the team, both bundle identifiers, and the App Group identifier in the project settings and in `Config/StudyTracker.entitlements` and `Config/StudyTrackerWidget.entitlements`. The app and widget must use the same App Group.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    User[User]
+    App[macOS app]
+    Widget[Desktop widget]
+    Store[StudyStore]
+    JSON[(Shared JSON<br/>study-data.json)]
+    Watcher["DirectoryWatcher<br/>App Group directory"]
+    Logic[Calendar + streak logic]
+
+    User -->|"hover, click, keys"| App
+    User -->|"✎, marks, Clear,<br/>subject arrows"| Widget
+    App -->|"reads + locked writes"| Store
+    Widget -->|"timeline reads +<br/>intent writes"| Store
+    Store <-->|"reads; atomic writes<br/>under flock"| JSON
+    JSON -.->|"atomic replace<br/>triggers directory event"| Watcher
+    Watcher -.->|"scheduleReload()<br/>0.08 s debounce"| App
+    App -->|"reload timelines<br/>after save"| Widget
+    App -->|"month grid, streaks"| Logic
+    Widget -->|"month grid, streaks"| Logic
+```
+
+- **Shared storage:** Both the app and widget call `StudyStore`, which reads and mutates `study-data.json` in the App Group container. Mutations hold an exclusive `flock(2)` on the sidecar lock file across the read → modify → atomic write cycle.
+- **How the app notices widget changes:** A widget mark, Clear, or subject switch runs an App Intent, writes through `StudyStore`, and asks WidgetKit to reload timelines. The atomic replace changes the App Group directory, so the app's `DirectoryWatcher` receives an event and calls `scheduleReload()`; after a 0.08 s debounce, `reloadFromDisk()` reads `StudyStore` and updates the UI if the document changed. The app also reloads from disk when it becomes active again.
+- **How the widget notices app changes:** On initial load and after each successful app mutation, `StudyViewModel` calls `WidgetCenter.shared.reloadAllTimelines()`, so WidgetKit asks `StudyWidgetProvider` to rebuild entries via `StudyStore.read()`.
+- **Panel preference:** The widget's **✎** toggle only updates the UI-only `widget.markPanelOpen` preference in App Group `UserDefaults`; it does not write through `StudyStore` or touch `study-data.json`.
+- **Calendar and streak logic:** `StudyCalendar` and `StreakEngine` are shared Swift code compiled into both targets. The app and widget use them for month grids, day keys, and streak calculations; `StudyStore` uses `StudyCalendar.dayKey` to key marks.
+
 ## How it works
 
 ### App
