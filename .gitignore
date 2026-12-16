@@ -1,10 +1,11 @@
 # macOS
 .DS_Store
 
-# Xcode
+# Xcode / SwiftPM build output
 xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
-*.moved-aside
+.build/
 *.xcresult
+*.moved-aside
