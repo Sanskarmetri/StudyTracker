@@ -46,7 +46,11 @@ enum StudyReadResult: Equatable {
 /// - Reads and writes are synchronous and small; callers run them on the main thread
 ///   in the app, and from App Intent `perform()` in the widget.
 enum StudyStore {
+#if os(iOS)
+    static let appGroupIdentifier = "group.com.sanskarmetri.studytracker"
+#else
     static let appGroupIdentifier = "WXM6M3SVSD.com.sanskarmetri.studytracker"
+#endif
     static let fileName = "study-data.json"
     static let maximumNameLength = 40
 
