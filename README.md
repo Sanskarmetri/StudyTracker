@@ -1,20 +1,20 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="StudyTracker — dark clay daily activity for macOS" width="100%">
+  <img src="docs/assets/banner.png" alt="StudyTracker — dark clay daily activity for macOS and iPhone" width="100%">
 </p>
 
 <h1 align="center">StudyTracker</h1>
 
 <p align="center">
   <a href="https://github.com/Sanskarmetri/StudyTracker/actions/workflows/ci.yml"><img src="https://github.com/Sanskarmetri/StudyTracker/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <img src="https://img.shields.io/badge/platform-macOS%2015%2B-2b2d33" alt="macOS 15+">
+  <img src="https://img.shields.io/badge/platform-macOS%2015%2B%20%7C%20iOS%2017%2B-2b2d33" alt="macOS 15+ | iOS 17+">
   <img src="https://img.shields.io/badge/license-MIT-2b2d33" alt="MIT License">
 </p>
 
 <p align="center">
-  <strong>A dark claymorphism study calendar for macOS — mark your day in the app or straight from the desktop widget.</strong>
+  <strong>A dark claymorphism study calendar for macOS and iPhone — mark your day in the app or straight from the widget.</strong>
 </p>
 
-StudyTracker keeps a monthly activity calendar for each subject and turns daily check-ins into a simple streak. The app and a WidgetKit desktop widget share one local JSON file through an App Group, so a mark made in either place shows up in the other. It is built with SwiftUI and App Intents, with no account, network layer, or cloud dependency.
+StudyTracker keeps a monthly activity calendar for each subject and turns daily check-ins into a simple streak. The macOS app and desktop widget share one local JSON file through an App Group; the iOS app and Home Screen widget share the same model, calendar, streak, and storage code through the iOS App Group. A mark made in either place shows up in the other. It is built with SwiftUI and App Intents, with no account, network layer, or cloud dependency.
 
 <p align="center">
   <img src="docs/assets/demo.gif" alt="Hovering over dates in StudyTracker to open the mark palette" width="880">
@@ -27,8 +27,10 @@ StudyTracker keeps a monthly activity calendar for each subject and turns daily 
 - **Emoji marks with readable dates** — date circles keep the day number and add the mark beneath it: **🏔️ Complete**, **👀 Incomplete**, **😴 Lazy Fellow**.
 - **Hover-to-mark in the app** — hover a past date or today to open the palette with **🏔️ Complete**, **👀 Incomplete**, **😴 Lazy Fellow**, and **Clear**. Clicking a date opens the palette sticky, so it stays open while you move into it; choose an option or dismiss it to close. On hover, the palette closes after a short delay when the pointer leaves, unless you move into the palette.
 - **A calmer desktop widget** — mark buttons are hidden until you press the small **✎** button. Choosing any option saves and closes the panel; **Clear** removes today's mark and closes the panel. ✎ also closes the panel without touching your data.
+- **iPhone app** — dark clay monthly calendar, add/rename/delete subjects, swipe left or right between subjects, current and best streaks, and a touch-friendly mark sheet with **🏔️ Complete**, **👀 Incomplete**, **😴 Lazy Fellow**, and **Clear**.
+- **iPhone Home Screen widget** — Small, Medium, and Large layouts with the same dark clay style and interactive **✎** panel. Small always shows the subject, streak, today's status, and **✎**; its four mark options fit without clipping even on the smallest supported iPhone.
 - **Subjects and streaks** — add, rename, delete, and switch subjects; each has its own current and best streak, month navigation, and a **Today** shortcut.
-- **Shared, protected storage** — the app and widget use the same locked, atomic JSON store and keep corrupt, empty, unreadable, newer-schema, or unsupported older-schema files untouched.
+- **Shared, protected storage** — the app and widget use the same locked, atomic JSON store and keep corrupt, empty, unreadable, newer-schema, or unsupported older-schema files untouched. Updating the app preserves existing iPhone data.
 
 ## Screenshots
 
@@ -71,7 +73,15 @@ open build/AppDerivedData/Build/Products/Debug/StudyTracker.app
 
 **Add the widget:** right-click the desktop → **Edit Widgets…** → search for **StudyTracker** → choose a Small, Medium, or Large widget.
 
-> If you fork this project and use your own signing identity, update the team, both bundle identifiers, and the App Group identifier in the project settings and in `Config/StudyTracker.entitlements` and `Config/StudyTrackerWidget.entitlements`. The app and widget must use the same App Group.
+**iPhone app and widget (iOS 17+)**
+
+- Requires Xcode 27.2 and an iOS 17+ device or simulator.
+- Uses only free Apple ID Personal Team capabilities. The iOS targets use automatic signing with team `WXM6M3SVSD` and only the App Groups capability.
+- iOS bundle IDs: `com.sanskarmetri.studytracker` and `com.sanskarmetri.studytracker.widget`. The iOS App Group is `group.com.sanskarmetri.studytracker`; the Mac App Group (`WXM6M3SVSD.com.sanskarmetri.studytracker`) is unchanged.
+- Select the **StudyTrackeriOS** scheme. For a signed simulator build, use a separate DerivedData folder such as `build/iOSAppDerivedData`; for signing-free compile checks use `build/iOSSigningFreeDerivedData` so signed and unsigned builds never mix.
+- On the Home Screen, touch and hold an empty area → **+** → search **StudyTracker** → add a Small, Medium, or Large widget. Updating the app over an existing installation keeps `study-data.json` in the iOS App Group intact.
+
+> If you fork this project and use your own signing identity, update the team, the bundle identifiers, and the App Group identifiers in the project settings and in `Config/StudyTracker.entitlements`, `Config/StudyTrackerWidget.entitlements`, `Config/StudyTrackeriOS.entitlements`, and `Config/StudyTrackeriOSWidget.entitlements`. The app and widget on each platform must use the same App Group.
 
 ## Architecture
 
@@ -97,7 +107,7 @@ flowchart TD
     Widget -->|"month grid, streaks"| Logic
 ```
 
-- **Shared storage:** Both the app and widget call `StudyStore`, which reads and mutates `study-data.json` in the App Group container. Mutations hold an exclusive `flock(2)` on the sidecar lock file across the read → modify → atomic write cycle.
+- **Shared storage:** Both targets are backed by `StudyStore`, which reads and mutates `study-data.json` in the platform's App Group container. Mutations hold an exclusive `flock(2)` on the sidecar lock file across the read → modify → atomic write cycle. On iOS, the same shared code is compiled into `StudyTrackeriOS` and `StudyTrackeriOSWidget` against `group.com.sanskarmetri.studytracker`; the iOS app reloads from disk whenever it becomes active again and after external changes.
 - **How the app notices widget changes:** A widget mark, Clear, or subject switch runs an App Intent, writes through `StudyStore`, and asks WidgetKit to reload timelines. The atomic replace changes the App Group directory, so the app's `DirectoryWatcher` receives an event and calls `scheduleReload()`; after a 0.08 s debounce, `reloadFromDisk()` reads `StudyStore` and updates the UI if the document changed. The app also reloads from disk when it becomes active again.
 - **How the widget notices app changes:** On initial load and after each successful app mutation, `StudyViewModel` calls `WidgetCenter.shared.reloadAllTimelines()`, so WidgetKit asks `StudyWidgetProvider` to rebuild entries via `StudyStore.read()`.
 - **Panel preference:** The widget's **✎** toggle only updates the UI-only `widget.markPanelOpen` preference in App Group `UserDefaults`; it does not write through `StudyStore` or touch `study-data.json`.
@@ -123,6 +133,7 @@ flowchart TD
 - Mark buttons are hidden by default. **✎** toggles the panel using `SetWidgetMarkPanelIntent`; the open/closed preference lives in App Group `UserDefaults` (`widget.markPanelOpen`), separate from the study JSON.
 - **🏔️ / 👀 / 😴** use `MarkTodayIntent`; **Clear** uses `ClearTodayIntent`. Each closes the panel before refreshing the timeline. The panel toggle never touches study data.
 - **Small** uses a compact mark panel; Medium and Large use the full-width panel.
+- On iPhone, **Small** always shows the subject, streak, today's status, and **✎**. When **✎** is tapped, the subject, today's status, streak, and all four options (**🏔️ 👀 😴 Clear**) stay visible and are sized to fit without clipping. Medium and Large use the month calendar or week strip with the same collapsible panel behavior.
 - If data is missing or unreadable, the widget shows an empty/error state instead of stale buttons. If a pinned subject was deleted, it shows an unavailable-subject state.
 
 ### Shared storage & sync
@@ -193,13 +204,13 @@ xcodebuild test \
   DEVELOPMENT_TEAM=""
 ```
 
-The GitHub Actions workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs on pushes to `main`, pull requests, and manual dispatch. It uses GitHub's `xcode-27` runner, explicitly selects Xcode 27.2 at `/Applications/Xcode_27.2.app`, and runs the signing-free tests above. The badge at the top reflects the latest workflow run; a passing run is required for it to show passing.
+The GitHub Actions workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml). It runs on pushes to `main`, pull requests, and manual dispatch. It uses GitHub's `xcode-27` runner, explicitly selects Xcode 27.2 at `/Applications/Xcode_27.2.app`, and runs two jobs: the signing-free macOS tests above, and an iOS Simulator build of **StudyTrackeriOS** (app + widget, generic iOS Simulator destination, signing disabled, separate `build/iOSSigningFreeDerivedData` folder). The badge at the top reflects the latest workflow run; a passing run is required for it to show passing.
 
 ## Project layout
 
 ```text
 StudyTracker.xcodeproj/          App + widget targets and shared scheme
-Shared/                          Compiled into both targets
+Shared/                          Shared models, storage, calendar, streaks, widget support
   StudyModels.swift              DayMark (emoji mapping), Subject, StudyDocument
   StudyCalendar.swift            Month grid, week helpers, local day keys
   StreakEngine.swift             Current and best streak rules
@@ -217,9 +228,23 @@ StudyTracker/                    macOS app target
   DirectoryWatcher.swift         Shared-container change watcher
   Theme.swift                    Clay tokens, surfaces, modifiers
   Assets.xcassets/               App icon + accent color
-StudyTrackerWidget/              WidgetKit extension
+StudyTrackerWidget/              macOS WidgetKit extension
   StudyTrackerWidget.swift       Widget declaration (Small/Medium/Large)
   StudyWidgetView.swift          Clay widget UI + collapsible mark panel
+  StudyWidgetProvider.swift      Timeline, snapshots, empty/error states
+  StudyWidgetConfiguration.swift Subject picker (Current or pinned)
+  StudyWidgetIntents.swift       Mark, Clear, panel-toggle, subject intents
+StudyTrackeriOS/                 iOS app target
+  StudyTrackeriOSApp.swift       App entry point
+  IOSStudyViewModel.swift        Shared-store state, reloads, widget reloads
+  IOSContentView.swift           Subject header, streaks, calendar, sheets
+  IOSDayCellView.swift           Touch-capable clay date face + emoji mark
+  IOSMarkSheet.swift             Four-option mark sheet incl. Clear
+  IOSSubjectEditorSheet.swift    Add / rename subject sheet
+  IOSTheme.swift                 iOS clay tokens, surfaces, press style
+StudyTrackeriOSWidget/           iOS WidgetKit extension
+  StudyTrackeriOSWidget.swift    Widget declaration (Small/Medium/Large)
+  StudyWidgetView.swift          iOS clay widget UI + ✎ mark panel
   StudyWidgetProvider.swift      Timeline, snapshots, empty/error states
   StudyWidgetConfiguration.swift Subject picker (Current or pinned)
   StudyWidgetIntents.swift       Mark, Clear, panel-toggle, subject intents
@@ -227,14 +252,13 @@ StudyTrackerTests/               Swift Testing suite (72 tests)
 Config/                          Entitlements + widget Info.plist
 docs/assets/                     Banner + demo GIF
 docs/screenshots/                Real app and widget screenshots
-.github/workflows/ci.yml         Signing-free build/test CI
+.github/workflows/ci.yml         Signing-free macOS test + iOS Simulator build CI
 ```
 
 ## Roadmap
 
 These are ideas under consideration, not promises or current features:
 
-- iOS/iPadOS companion app and Home Screen widgets reusing the shared store and streak engine.
 - Export/import, backup, and optional iCloud sync while keeping local-first storage.
 - More statistics: monthly completion rate, longest-run history, and a year heatmap.
 - Optional daily reminders and configurable mark labels or colors while preserving the JSON schema.
