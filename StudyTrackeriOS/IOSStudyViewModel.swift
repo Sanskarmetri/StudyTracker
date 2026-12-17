@@ -20,14 +20,23 @@ final class IOSStudyViewModel: ObservableObject {
     // MARK: - Loading
 
     private func loadInitial() {
+        #if DEBUG
+        print("[StudyTracker] dataFileURL=\(StudyStore.dataFileURL()?.path ?? "nil")")
+        #endif
         switch StudyStore.loadOrCreateInitialFile() {
         case .success(let document):
             self.document = document
             errorMessage = nil
             logger.info("Initial load OK: subjects=\(document.subjects.count, privacy: .public), selected=\(document.effectiveSelectedSubject?.name ?? "none", privacy: .public)")
+            #if DEBUG
+            print("[StudyTracker] initial load OK: subjects=\(document.subjects.count), selected=\(document.effectiveSelectedSubject?.name ?? "none"), marks=\(document.subjects.map { "\($0.name)=\($0.marks.count)" }.joined(separator: ", "))")
+            #endif
         case .failure(let error):
             errorMessage = error.localizedDescription
             logger.error("Initial load failed: \(error.localizedDescription, privacy: .public)")
+            #if DEBUG
+            print("[StudyTracker] initial load FAILED: \(error.localizedDescription)")
+            #endif
         }
         isLoaded = true
         // Keeps a widget that was added before first launch in sync with the seeded file
