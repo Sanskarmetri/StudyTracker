@@ -34,7 +34,7 @@ jobs:
             -project StudyTracker.xcodeproj \
             -scheme StudyTracker \
             -destination 'platform=macOS' \
-            -derivedDataPath build/DerivedData \
+            -derivedDataPath build/SigningFreeDerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \

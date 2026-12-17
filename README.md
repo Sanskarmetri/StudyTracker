@@ -58,14 +58,16 @@ cd StudyTracker
 open StudyTracker.xcodeproj
 ```
 
-Select the **StudyTracker** scheme and **My Mac**, then press **⌘R**. To build from the command line:
+Select the **StudyTracker** scheme and **My Mac**, then press **⌘R**. To build the signed app from the command line:
 
 ```bash
 xcodebuild -project StudyTracker.xcodeproj -scheme StudyTracker \
   -configuration Debug -destination 'platform=macOS' \
-  -derivedDataPath build/DerivedData build
-open build/DerivedData/Build/Products/Debug/StudyTracker.app
+  -derivedDataPath build/AppDerivedData build
+open build/AppDerivedData/Build/Products/Debug/StudyTracker.app
 ```
+
+> **Don't launch the signing-free test build.** The test command below uses a separate `build/SigningFreeDerivedData` folder and disables signing. That app is only an ad-hoc/linker-signed test host: it has no App Group entitlement, so macOS denies it access to `study-data.json` and it shows a lock/permission error with 0 subjects. Always run the signed Xcode build or the signed `build/AppDerivedData` build above.
 
 **Add the widget:** right-click the desktop → **Edit Widgets…** → search for **StudyTracker** → choose a Small, Medium, or Large widget.
 
@@ -177,14 +179,14 @@ Both targets are sandboxed and share one App Group container:
 
 The test suite covers storage safety and locking, midnight/whole-second normalization, streak and calendar math, emoji glyph mappings, widget Clear actions, and widget panel preference behavior. It currently has **72 tests**.
 
-Run the same signing-free command locally:
+Run the same signing-free command locally in its own DerivedData folder:
 
 ```bash
 xcodebuild test \
   -project StudyTracker.xcodeproj \
   -scheme StudyTracker \
   -destination 'platform=macOS' \
-  -derivedDataPath build/DerivedData \
+  -derivedDataPath build/SigningFreeDerivedData \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
