@@ -22,7 +22,7 @@ enum WidgetPalette {
 
     static let textPrimary = Color(hex: 0xF5F5F7)
     static let textSecondary = Color(hex: 0xABABB5)
-    static let textTertiary = Color(hex: 0x74747F)
+    static let textTertiary = Color(hex: 0x9A9AA5)
 
     static let accent = Color(hex: 0xD4FF4F)
     static let complete = Color(hex: 0xD4FF4F)
@@ -251,11 +251,18 @@ private struct WidgetHeader: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.58)
                 .layoutPriority(1)
+                .accessibilityLabel(
+                    snapshot.isFixed
+                        ? "Pinned subject: \(snapshot.subjectName)"
+                        : "Current subject: \(snapshot.subjectName), \(snapshot.position) of \(snapshot.totalSubjects)"
+                )
+                .accessibilityAddTraits(.isHeader)
 
             if snapshot.isFixed {
                 Image(systemName: "pin.fill")
                     .font(.system(size: compact ? 7.5 : 8.5, weight: .bold))
                     .foregroundStyle(WidgetPalette.textSecondary)
+                    .accessibilityHidden(true)
             }
 
             if showsArrows && snapshot.canSwitch {
@@ -279,6 +286,8 @@ private struct WidgetHeader: View {
                 .padding(.horizontal, compact ? 6 : 8)
                 .padding(.vertical, compact ? 4 : 4.5)
                 .widgetClayPill(fill: WidgetPalette.raised, raised: true, shadowScale: 0.2)
+                .accessibilityLabel("Month \(snapshot.monthGrid.title)")
+                .accessibilityIdentifier("widget-month-pill")
         }
     }
 }
@@ -298,7 +307,10 @@ private struct WidgetArrowButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .help(label)
         .accessibilityLabel(label)
+        .accessibilityHint("Switches the widget to the \(label.lowercased())")
+        .accessibilityIdentifier(step < 0 ? "widget-previous-subject" : "widget-next-subject")
     }
 }
 
@@ -323,7 +335,11 @@ private struct WidgetMarkPanelToggle: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isOpen ? "Close mark options" : "Show mark options")
+        .help(isOpen ? "Hide mark options" : "Show mark options")
+        .accessibilityLabel(isOpen ? "Hide mark options" : "Show mark options")
+        .accessibilityValue(isOpen ? "Mark options shown" : "Mark options hidden")
+        .accessibilityHint("Shows or hides today's mark buttons without changing study data")
+        .accessibilityIdentifier("widget-mark-panel-toggle")
     }
 }
 
@@ -347,6 +363,9 @@ private struct WidgetStreakRow: View {
             )
             Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Current streak: \(snapshot.currentStreak) \(snapshot.currentStreak == 1 ? "day" : "days"). Best streak: \(snapshot.bestStreak) \(snapshot.bestStreak == 1 ? "day" : "days").")
+        .accessibilityIdentifier("widget-streak-row")
     }
 }
 
@@ -416,6 +435,7 @@ private struct WidgetMonthCalendar: View {
                             .font(.system(size: 8.5, weight: .bold))
                             .foregroundStyle(WidgetPalette.textTertiary)
                             .frame(width: diameter, height: weekdayHeight)
+                            .accessibilityHidden(true)
                     }
                 }
                 .padding(.bottom, 3)
@@ -426,7 +446,12 @@ private struct WidgetMonthCalendar: View {
                 ) {
                     ForEach(cells) { cell in
                         if let day = cell.day {
-                            WidgetDateCircle(day: day, mark: snapshot.marks[day.id], diameter: diameter)
+                            WidgetDateCircle(
+                                day: day,
+                                subjectName: snapshot.subjectName,
+                                mark: snapshot.marks[day.id],
+                                diameter: diameter
+                            )
                         } else {
                             Color.clear
                                 .frame(width: diameter, height: diameter)
@@ -441,6 +466,7 @@ private struct WidgetMonthCalendar: View {
 
 private struct WidgetDateCircle: View {
     let day: DayCell
+    let subjectName: String
     let mark: DayMark?
     let diameter: CGFloat
 
@@ -493,9 +519,21 @@ private struct WidgetDateCircle: View {
                 Circle().strokeBorder(WidgetPalette.accent, lineWidth: 1.4)
             }
         }
-        .opacity(day.isFuture ? 0.42 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Day \(day.dayNumber), \(mark?.title ?? "unmarked")\(day.isToday ? ", today" : "")")
+        .accessibilityLabel(widgetDateAccessibilityLabel)
+    }
+
+    private var widgetDateAccessibilityLabel: String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .full
+        formatter.timeStyle = .none
+        let dateText = formatter.string(from: day.date)
+        if day.isFuture {
+            return "\(dateText), \(subjectName), future date"
+        }
+        let status = mark?.title ?? "Unmarked"
+        let todayText = day.isToday ? ", today" : ""
+        return "\(dateText), \(subjectName), \(status)\(todayText)"
     }
 }
 
@@ -525,10 +563,21 @@ private struct WidgetMarkPanel: View {
                         raised: true,
                         shadowScale: 0.24
                     )
+                    .overlay {
+                        if isSelected {
+                            Capsule(style: .continuous)
+                                .strokeBorder(Color.black, lineWidth: 1.4)
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Mark today \(mark.title)")
+                .accessibilityLabel("Mark today as \(mark.title) for \(snapshot.subjectName)")
+                .accessibilityValue(isSelected ? "Current mark" : "")
+                .accessibilityHint("Sets today's status to \(mark.title).")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("widget-mark-\(mark.rawValue)")
             }
 
             Button(intent: ClearTodayIntent(subjectID: snapshot.subjectID.uuidString)) {
@@ -545,7 +594,10 @@ private struct WidgetMarkPanel: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Clear today's mark")
+            .accessibilityLabel("Clear today's mark for \(snapshot.subjectName)")
+            .accessibilityValue(snapshot.todayMark == nil ? "Today is already unmarked" : "")
+            .accessibilityHint("Removes today's mark without changing other days.")
+            .accessibilityIdentifier("widget-clear-today")
         }
         .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -567,10 +619,21 @@ private struct WidgetCompactMarkPanel: View {
                             raised: true,
                             shadowScale: 0.24
                         )
+                        .overlay {
+                            if isSelected {
+                                Circle()
+                                    .strokeBorder(Color.black, lineWidth: 1.5)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Mark today \(mark.title)")
+                .accessibilityLabel("Mark today as \(mark.title) for \(snapshot.subjectName)")
+                .accessibilityValue(isSelected ? "Current mark" : "")
+                .accessibilityHint("Sets today's status to \(mark.title).")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("widget-compact-mark-\(mark.rawValue)")
             }
 
             Button(intent: ClearTodayIntent(subjectID: snapshot.subjectID.uuidString)) {
@@ -582,7 +645,10 @@ private struct WidgetCompactMarkPanel: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Clear today's mark")
+            .accessibilityLabel("Clear today's mark for \(snapshot.subjectName)")
+            .accessibilityValue(snapshot.todayMark == nil ? "Today is already unmarked" : "")
+            .accessibilityHint("Removes today's mark without changing other days.")
+            .accessibilityIdentifier("widget-compact-clear-today")
 
             WidgetMarkPanelToggle(snapshot: snapshot, compact: true)
         }
@@ -669,7 +735,13 @@ private struct WidgetWeekStrip: View {
                     Text(weekdayLetter(for: day.date))
                         .font(.system(size: 7.5, weight: .bold))
                         .foregroundStyle(WidgetPalette.textTertiary)
-                    WidgetDateCircle(day: day, mark: snapshot.marks[day.id], diameter: 27)
+                        .accessibilityHidden(true)
+                    WidgetDateCircle(
+                        day: day,
+                        subjectName: snapshot.subjectName,
+                        mark: snapshot.marks[day.id],
+                        diameter: 27
+                    )
                 }
             }
         }
@@ -707,6 +779,9 @@ private struct WidgetTodayBadge: View {
             .padding(.vertical, 4)
             .widgetClayPill(fill: WidgetPalette.raised, raised: true, shadowScale: 0.2)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Today: \(snapshot.todayMark?.title ?? "Unmarked")")
+        .accessibilityIdentifier("widget-today-badge")
     }
 }
 
@@ -732,14 +807,24 @@ struct SmallWidgetView: View {
 
             HStack(alignment: .center, spacing: 9) {
                 if let today = todayCell {
-                    WidgetDateCircle(day: today, mark: snapshot.todayMark, diameter: 42)
+                    WidgetDateCircle(
+                        day: today,
+                        subjectName: snapshot.subjectName,
+                        mark: snapshot.todayMark,
+                        diameter: 42
+                    )
                 }
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 1.5) {
                     Text("Today")
                         .font(.system(size: 9, weight: .bold))
                         .tracking(0.6)
                         .foregroundStyle(WidgetPalette.textTertiary)
-                    HStack(spacing: 5) {
+                    Text(snapshot.todayMark?.title ?? "Unmarked")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(WidgetPalette.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                    HStack(spacing: 4) {
                         Image(systemName: "flame.fill")
                             .font(.system(size: 8.5, weight: .bold))
                             .foregroundStyle(WidgetPalette.warm)
@@ -751,6 +836,11 @@ struct SmallWidgetView: View {
                         .font(.system(size: 9, weight: .medium))
                         .foregroundStyle(WidgetPalette.textSecondary)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(
+                    "Today: \(snapshot.todayMark?.title ?? "Unmarked"). Current streak: \(snapshot.currentStreak) \(snapshot.currentStreak == 1 ? "day" : "days"). Best streak: \(snapshot.bestStreak) \(snapshot.bestStreak == 1 ? "day" : "days")."
+                )
+                .accessibilityIdentifier("small-widget-today-summary")
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -789,6 +879,7 @@ struct WidgetMessageView: View {
                 .foregroundStyle(WidgetPalette.textPrimary.opacity(0.9))
                 .frame(width: compact ? 42 : 56, height: compact ? 42 : 56)
                 .widgetClayCircle(fill: WidgetPalette.raised, raised: true, shadowScale: 0.45)
+                .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: compact ? 13 : 16, weight: .bold, design: .rounded))
                 .foregroundStyle(WidgetPalette.textPrimary)
@@ -804,5 +895,8 @@ struct WidgetMessageView: View {
         }
         .padding(compact ? 12 : 22)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title). \(message)")
+        .accessibilityIdentifier("widget-message")
     }
 }

@@ -3,10 +3,13 @@ import SwiftUI
 /// One puffy circular date in the app's monthly calendar.
 struct DayCellView: View {
     let day: DayCell
+    let subjectName: String
     let mark: DayMark?
     let isSelected: Bool
     let diameter: CGFloat
+    let focusBinding: FocusState<String?>.Binding
     let onTap: () -> Void
+    let onMove: (MoveCommandDirection) -> Void
     let onHoverChange: (Bool) -> Void
 
     @State private var isHovering = false
@@ -63,21 +66,26 @@ struct DayCellView: View {
                     )
                     .scaleEffect(isHovering && !day.isFuture ? 1.05 : 1)
             }
-            .frame(height: diameter + 10)
+            .frame(width: diameter + 10, height: diameter + 10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(ClayPressStyle(scale: 0.94))
+        .buttonStyle(ClayPressStyle(scale: 0.94, focusShape: .circle))
+        .focusEffectDisabled()
+        .focused(focusBinding, equals: day.id)
+        .onMoveCommand(perform: onMove)
         .disabled(day.isFuture)
-        .opacity(day.isFuture ? 0.42 : 1)
         .onHover { hovering in
             guard !day.isFuture else { return }
             isHovering = hovering
             onHoverChange(hovering)
         }
         .animation(.spring(response: 0.25, dampingFraction: 0.75), value: isHovering)
-        .help(day.isFuture ? "Future dates can't be marked" : "Hover or click to mark or clear this day")
-        .accessibilityLabel(accessibilityText)
+        .help(day.isFuture ? "Future dates can't be marked" : "\(mark?.title ?? "Unmarked") — click or press Space or Return to change")
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(accessibilityValue)
+        .accessibilityHint(accessibilityHint)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("calendar-day-\(day.id)")
     }
 
     @ViewBuilder
@@ -105,19 +113,23 @@ struct DayCellView: View {
         }
     }
 
-    private var accessibilityText: String {
+    private var accessibilityLabel: String {
         let formatter = DateFormatter()
-        formatter.dateStyle = .long
+        formatter.dateStyle = .full
+        formatter.timeStyle = .none
         let dateText = formatter.string(from: day.date)
-        let status: String
-        if let mark {
-            status = "\(mark.title), \(mark.glyph)"
-        } else {
-            status = "Unmarked"
+        let status = day.isFuture ? "future date" : (mark?.title ?? "Unmarked")
+        return "\(dateText), \(subjectName), \(status)"
+    }
+
+    private var accessibilityValue: String {
+        day.isToday ? "Today" : ""
+    }
+
+    private var accessibilityHint: String {
+        if day.isFuture {
+            return "Future dates can't be marked"
         }
-        var text = "\(dateText), \(status)"
-        if day.isToday { text += ", today" }
-        if isSelected { text += ", selected" }
-        return text
+        return "Opens mark options for this date"
     }
 }

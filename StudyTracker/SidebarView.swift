@@ -14,14 +14,30 @@ struct SidebarView: View {
                 ScrollView {
                     VStack(spacing: 8) {
                         ForEach(model.document.subjects) { subject in
-                            SubjectRowView(
-                                subject: subject,
-                                isSelected: model.document.effectiveSelectedSubjectID == subject.id,
-                                currentStreak: StreakEngine.currentStreak(marks: subject.marks)
-                            )
-                            .contentShape(Rectangle())
-                            .onTapGesture {
+                            let isSelected = model.document.effectiveSelectedSubjectID == subject.id
+                            let currentStreak = StreakEngine.currentStreak(marks: subject.marks)
+                            Button {
                                 model.selectSubject(subject.id)
+                            } label: {
+                                SubjectRowView(
+                                    subject: subject,
+                                    isSelected: isSelected,
+                                    currentStreak: currentStreak
+                                )
+                            }
+                            .buttonStyle(ClayPressStyle(scale: 0.99, focusShape: .rounded(15)))
+                            .focusEffectDisabled()
+                            .help(subject.name)
+                            .accessibilityLabel(subject.name)
+                            .accessibilityValue(streakDescription(currentStreak))
+                            .accessibilityHint("Shows this subject's calendar. Use the context menu or accessibility actions to rename or delete it.")
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
+                            .accessibilityIdentifier("subject-row-\(subject.id.uuidString)")
+                            .accessibilityAction(named: "Rename Subject") {
+                                model.subjectToRename = subject
+                            }
+                            .accessibilityAction(named: "Delete Subject") {
+                                model.subjectPendingDeletion = subject
                             }
                             .contextMenu {
                                 Button("Rename Subject…") {
@@ -53,6 +69,13 @@ struct SidebarView: View {
         }
     }
 
+    private func streakDescription(_ days: Int) -> String {
+        if days > 0 {
+            return "current streak \(days) \(days == 1 ? "day" : "days")"
+        }
+        return "no active streak"
+    }
+
     private var brandHeader: some View {
         HStack(spacing: 10) {
             Image(systemName: "calendar.badge.checkmark")
@@ -60,6 +83,7 @@ struct SidebarView: View {
                 .foregroundStyle(.black)
                 .frame(width: 36, height: 36)
                 .clayCircle(fill: Theme.accent, raised: true, shadowScale: 0.48)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("StudyTracker")
@@ -74,21 +98,28 @@ struct SidebarView: View {
         .padding(.horizontal, 14)
         .padding(.top, 16)
         .padding(.bottom, 14)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("StudyTracker, daily activity")
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var subjectHeader: some View {
         HStack(spacing: 7) {
-            Text("SUBJECTS")
-                .font(.system(size: 10, weight: .bold))
-                .tracking(0.9)
-                .foregroundStyle(Theme.textTertiary)
+            HStack(spacing: 7) {
+                Text("SUBJECTS")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.9)
+                    .foregroundStyle(Theme.textTertiary)
 
-            Text("\(model.document.subjects.count)")
-                .font(.system(size: 10, weight: .bold, design: .rounded))
-                .foregroundStyle(Theme.textSecondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2.5)
-                .clayPill(fill: Theme.clayDeep, raised: false, shadowScale: 0.2)
+                Text("\(model.document.subjects.count)")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .clayPill(fill: Theme.clayDeep, raised: false, shadowScale: 0.2)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Subjects, \(model.document.subjects.count)")
 
             Spacer(minLength: 0)
 
@@ -102,9 +133,12 @@ struct SidebarView: View {
                     .clayCircle(fill: Theme.accent, raised: true, shadowScale: 0.4)
                     .contentShape(Circle())
             }
-            .buttonStyle(ClayPressStyle())
+            .buttonStyle(ClayPressStyle(focusShape: .circle))
+            .focusEffectDisabled()
             .help("Add subject (⌘N)")
             .accessibilityLabel("Add subject")
+            .accessibilityHint("Creates a new subject")
+            .accessibilityIdentifier("sidebar-add-subject")
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
@@ -117,23 +151,32 @@ struct SidebarView: View {
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: 52, height: 52)
                 .clayCircle(fill: Theme.clayRaised, raised: true, shadowScale: 0.45)
-            Text("No subjects yet")
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(Theme.textPrimary)
-            Text("Add your first subject to start a streak.")
-                .font(.caption)
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
+                .accessibilityHidden(true)
+            VStack(spacing: 4) {
+                Text("No subjects yet")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Theme.textPrimary)
+                Text("Add your first subject to start a streak.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("No subjects yet. Add your first subject to start a streak.")
             Button("Add Subject") {
                 model.isAddingSubject = true
             }
-            .buttonStyle(ClayPressStyle())
+            .buttonStyle(ClayPressStyle(focusShape: .capsule))
+            .focusEffectDisabled()
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(.black)
             .padding(.horizontal, 13)
             .padding(.vertical, 7)
             .clayPill(fill: Theme.accent, raised: true, shadowScale: 0.4)
             .controlSize(.small)
+            .help("Add a subject")
+            .accessibilityHint("Creates a new subject")
+            .accessibilityIdentifier("sidebar-empty-add-subject")
         }
         .padding(.horizontal, 18)
         .padding(.top, 26)
@@ -153,6 +196,7 @@ struct SidebarView: View {
                 Image(systemName: "hand.draw")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.textTertiary)
+                    .accessibilityHidden(true)
                 Text("Swipe or use ◀ ▶")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Theme.textTertiary)
@@ -161,6 +205,9 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Switch subjects by swiping or using Command left bracket and Command right bracket")
+            .accessibilityIdentifier("sidebar-shortcut-hint")
         }
     }
 }
@@ -197,6 +244,7 @@ struct SubjectRowView: View {
                     raised: true,
                     shadowScale: 0.32
                 )
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(subject.name)
@@ -208,6 +256,7 @@ struct SubjectRowView: View {
                         Image(systemName: "flame.fill")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(Theme.incomplete)
+                            .accessibilityHidden(true)
                         Text("\(currentStreak) \(currentStreak == 1 ? "day" : "days")")
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(Theme.textSecondary)
@@ -225,6 +274,7 @@ struct SubjectRowView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 10)
@@ -239,6 +289,7 @@ struct SubjectRowView: View {
             RoundedRectangle(cornerRadius: 15, style: .continuous)
                 .strokeBorder(isSelected ? Theme.accent.opacity(0.52) : Color.white.opacity(0.05), lineWidth: 1)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         .onHover { hovering in
             isHovering = hovering
         }
