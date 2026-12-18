@@ -1,8 +1,40 @@
 import SwiftUI
+import AppKit
+import Security
+import os
+
+private enum AppGroupEntitlementGuard {
+    private static let entitlementKey = "com.apple.security.application-groups" as CFString
+    private static let logger = Logger(subsystem: "com.sanskarmetri.studytracker", category: "startup")
+
+    static func requireAppGroupEntitlement() {
+        let requiredGroup = StudyStore.appGroupIdentifier
+        guard let task = SecTaskCreateFromSelf(nil),
+              let value = SecTaskCopyValueForEntitlement(task, entitlementKey, nil),
+              let groups = value as? [String],
+              groups.contains(requiredGroup) else {
+            logger.fault("Refusing to launch: missing App Group entitlement \(requiredGroup, privacy: .public)")
+            let alert = NSAlert()
+            alert.alertStyle = .critical
+            alert.messageText = "StudyTracker can't run from this build."
+            alert.informativeText = "This copy is missing the App Group entitlement \(requiredGroup). Open the signed StudyTracker build so your study data stays protected."
+            alert.addButton(withTitle: "Quit")
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            alert.runModal()
+            exit(EXIT_FAILURE)
+        }
+        logger.info("Verified App Group entitlement \(requiredGroup, privacy: .public)")
+    }
+}
 
 @main
 struct StudyTrackerApp: App {
-    @StateObject private var model = StudyViewModel()
+    @StateObject private var model: StudyViewModel
+
+    init() {
+        AppGroupEntitlementGuard.requireAppGroupEntitlement()
+        _model = StateObject(wrappedValue: StudyViewModel())
+    }
 
     var body: some Scene {
         Window("StudyTracker", id: "main") {
@@ -20,24 +52,28 @@ struct StudyTrackerApp: App {
             }
             CommandMenu("Study") {
                 Button("Mark Today 🏔️ Complete") {
-                    model.markTodayForSelectedSubject(.complete)
+                    markToday(.complete)
                 }
                 .keyboardShortcut("1", modifiers: .command)
+                .disabled(model.document.effectiveSelectedSubjectID == nil)
 
                 Button("Mark Today 👀 Incomplete") {
-                    model.markTodayForSelectedSubject(.incomplete)
+                    markToday(.incomplete)
                 }
                 .keyboardShortcut("2", modifiers: .command)
+                .disabled(model.document.effectiveSelectedSubjectID == nil)
 
                 Button("Mark Today 😴 Lazy Fellow") {
-                    model.markTodayForSelectedSubject(.lazyFellow)
+                    markToday(.lazyFellow)
                 }
                 .keyboardShortcut("3", modifiers: .command)
+                .disabled(model.document.effectiveSelectedSubjectID == nil)
 
                 Button("Clear Today's Mark") {
-                    model.markTodayForSelectedSubject(nil)
+                    markToday(nil)
                 }
                 .keyboardShortcut("0", modifiers: .command)
+                .disabled(model.document.effectiveSelectedSubjectID == nil)
 
                 Divider()
 
@@ -45,11 +81,13 @@ struct StudyTrackerApp: App {
                     model.cycleSubject(step: -1)
                 }
                 .keyboardShortcut("[", modifiers: .command)
+                .disabled(model.document.subjects.count < 2)
 
                 Button("Next Subject") {
                     model.cycleSubject(step: 1)
                 }
                 .keyboardShortcut("]", modifiers: .command)
+                .disabled(model.document.subjects.count < 2)
 
                 Divider()
 
@@ -69,5 +107,18 @@ struct StudyTrackerApp: App {
                 .keyboardShortcut("t", modifiers: [.command, .option])
             }
         }
+    }
+
+    private func markToday(_ mark: DayMark?) {
+        guard let subject = model.document.effectiveSelectedSubject else { return }
+        model.markTodayForSelectedSubject(mark)
+        guard model.errorMessage == nil else { return }
+        let message: String
+        if let mark {
+            message = "\(subject.name), today marked \(mark.title)"
+        } else {
+            message = "\(subject.name), today's mark cleared"
+        }
+        StudyAccessibilityAnnouncement.announce(message)
     }
 }

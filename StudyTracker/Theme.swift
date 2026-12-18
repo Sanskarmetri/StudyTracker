@@ -1,4 +1,5 @@
 import SwiftUI
+import Accessibility
 
 extension Color {
     init(hex: UInt32, opacity: Double = 1) {
@@ -35,7 +36,7 @@ enum Theme {
 
     static let textPrimary = Color(hex: 0xF5F5F7)
     static let textSecondary = Color(hex: 0xABABB5)
-    static let textTertiary = Color(hex: 0x74747F)
+    static let textTertiary = Color(hex: 0x9A9AA5)
 
     static let accent = Color(hex: 0xD4FF4F)
     static let complete = Color(hex: 0xD4FF4F)
@@ -45,6 +46,16 @@ enum Theme {
     static let future = Color(hex: 0x202024)
     static let selection = Color(hex: 0xF5F5F7)
     static let warning = Color(hex: 0xFF9F5A)
+
+    // High-contrast dual focus ring: the dark edge separates it from lime fills,
+    // and the light edge separates it from dark clay surfaces.
+    static let focusRingOuter = Color(hex: 0x0C0C0E)
+    static let focusRingInner = Color(hex: 0xF5F5F7)
+
+    // Explicit disabled tokens keep controls readable without blanket opacity.
+    static let disabledSurface = Color(hex: 0x1D1D21)
+    static let disabledContent = Color(hex: 0x8E8E99)
+    static let disabledAccent = Color(hex: 0x708336)
 
     static func color(for mark: DayMark?) -> Color {
         switch mark {
@@ -267,14 +278,89 @@ private struct ClayRoundedRectModifier: ViewModifier {
     }
 }
 
+enum ClayFocusShape: Equatable {
+    case rounded(CGFloat)
+    case capsule
+    case circle
+}
+
+private struct ClayFocusRingShape<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        shape
+            .strokeBorder(Theme.focusRingOuter, lineWidth: 4)
+            .overlay {
+                shape.strokeBorder(Theme.focusRingInner, lineWidth: 2)
+            }
+            .allowsHitTesting(false)
+    }
+}
+
+struct ClayFocusRing: View {
+    let shape: ClayFocusShape
+
+    @ViewBuilder
+    var body: some View {
+        switch shape {
+        case .rounded(let cornerRadius):
+            ClayFocusRingShape(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        case .capsule:
+            ClayFocusRingShape(shape: Capsule(style: .continuous))
+        case .circle:
+            ClayFocusRingShape(shape: Circle())
+        }
+    }
+}
+
 struct ClayPressStyle: ButtonStyle {
     var scale: CGFloat = 0.95
+    var focusShape: ClayFocusShape = .rounded(12)
 
     func makeBody(configuration: Configuration) -> some View {
+        ClayPressStyleBody(configuration: configuration, scale: scale, focusShape: focusShape)
+    }
+}
+
+private struct ClayPressStyleBody: View {
+    let configuration: ButtonStyleConfiguration
+    let scale: CGFloat
+    let focusShape: ClayFocusShape
+
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovering = false
+
+    private var isPressed: Bool {
+        isEnabled && configuration.isPressed
+    }
+
+    private var isHovered: Bool {
+        isEnabled && isHovering && !configuration.isPressed
+    }
+
+    var body: some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? scale : 1)
-            .brightness(configuration.isPressed ? -0.035 : 0)
-            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+            .scaleEffect(reduceMotion ? 1 : (isPressed ? scale : (isHovered ? 1.015 : 1)))
+            .brightness(isPressed ? -0.035 : (isHovered ? 0.025 : 0))
+            .overlay {
+                if isFocused {
+                    ClayFocusRing(shape: focusShape)
+                        .padding(-3)
+                }
+            }
+            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+            .onHover { hovering in
+                isHovering = hovering
+            }
+    }
+}
+
+enum StudyAccessibilityAnnouncement {
+    static func announce(_ message: String) {
+        AccessibilityNotification.Announcement(message).post()
     }
 }
 

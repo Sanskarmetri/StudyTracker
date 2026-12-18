@@ -36,12 +36,17 @@ struct SubjectEditorSheet: View {
                 Text(title)
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Text("Choose a clear name, like “UPSC Class” or “Python Learning”.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
 
-            TextField("Subject name", text: $name)
+            TextField(
+                "Subject name",
+                text: $name,
+                prompt: Text("Subject name").foregroundStyle(Theme.textTertiary)
+            )
                 .textFieldStyle(.plain)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.textPrimary)
@@ -50,18 +55,25 @@ struct SubjectEditorSheet: View {
                 .clayInset(cornerRadius: 13, fill: Theme.clayInset)
                 .overlay(
                     RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .strokeBorder(isFocused ? Theme.accent.opacity(0.78) : Color.clear, lineWidth: 1.3)
+                        .strokeBorder(isFocused ? Theme.accent : Color.clear, lineWidth: 2)
                 )
                 .focused($isFocused)
+                .focusEffectDisabled()
                 .onSubmit(submit)
                 .onChange(of: name) { _, _ in
                     errorMessage = nil
                 }
+                .help("Enter a name for the subject")
+                .accessibilityLabel("Subject name")
+                .accessibilityHint("Enter a name for the subject")
+                .accessibilityIdentifier("subject-name-field")
 
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.circle.fill")
                     .font(.caption)
                     .foregroundStyle(Theme.warning)
+                    .accessibilityLabel("Error: \(errorMessage)")
+                    .accessibilityIdentifier("subject-name-error")
             }
 
             HStack(spacing: 10) {
@@ -69,29 +81,37 @@ struct SubjectEditorSheet: View {
                 Button("Cancel") {
                     dismiss()
                 }
-                .buttonStyle(ClayPressStyle())
+                .buttonStyle(ClayPressStyle(focusShape: .capsule))
+                .focusEffectDisabled()
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 7)
                 .clayPill(fill: Theme.clayButton, raised: true, shadowScale: 0.35)
                 .keyboardShortcut(.cancelAction)
+                .help("Close without saving")
+                .accessibilityHint("Closes without saving")
+                .accessibilityIdentifier("subject-cancel-button")
 
                 Button(actionTitle) {
                     submit()
                 }
-                .buttonStyle(ClayPressStyle())
+                .buttonStyle(ClayPressStyle(focusShape: .capsule))
+                .focusEffectDisabled()
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(.black)
                 .padding(.horizontal, 15)
                 .padding(.vertical, 7)
                 .clayPill(
-                    fill: Theme.accent.opacity(trimmedName.isEmpty ? 0.35 : 1),
-                    raised: true,
-                    shadowScale: 0.4
+                    fill: trimmedName.isEmpty ? Theme.disabledAccent : Theme.accent,
+                    raised: !trimmedName.isEmpty,
+                    shadowScale: trimmedName.isEmpty ? 0.2 : 0.4
                 )
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty)
+                .help(trimmedName.isEmpty ? "Enter a subject name first" : actionTitle)
+                .accessibilityHint(trimmedName.isEmpty ? "Enter a subject name first" : "Saves the subject name")
+                .accessibilityIdentifier("subject-save-button")
             }
         }
         .padding(24)
@@ -107,6 +127,7 @@ struct SubjectEditorSheet: View {
         guard !trimmedName.isEmpty else { return }
         if let error = onCommit(name) {
             errorMessage = error
+            StudyAccessibilityAnnouncement.announce("Subject name error. \(error)")
         } else {
             dismiss()
         }

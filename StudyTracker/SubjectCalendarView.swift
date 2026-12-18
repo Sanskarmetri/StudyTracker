@@ -5,15 +5,24 @@ private struct CalendarGridCell: Identifiable {
     let day: DayCell?
 }
 
+private struct PendingDayFocus: Equatable {
+    let dayID: String
+    let settleDelayNanoseconds: UInt64
+}
+
 struct SubjectCalendarView: View {
     @EnvironmentObject private var model: StudyViewModel
     let subject: Subject
 
     @State private var popoverDayID: String?
     @State private var popoverIsSticky = false
+    @State private var popoverShouldFocusOptions = false
     @State private var hoverCloseTask: Task<Void, Never>?
     @State private var selectedDayID: String?
     @State private var todayTick = Date()
+    @State private var pendingDayFocus: PendingDayFocus?
+    @FocusState private var focusedDayID: String?
+    @FocusState private var isOptionsFocused: Bool
 
     // MARK: - Derived state
 
@@ -86,14 +95,50 @@ struct SubjectCalendarView: View {
             .onChange(of: model.displayedMonth) { _, _ in
                 closePopover()
                 ensureSelection()
+                StudyAccessibilityAnnouncement.announce("Showing \(grid.title)")
             }
             .onChange(of: subject.id) { _, _ in
                 closePopover()
                 ensureSelection()
+                StudyAccessibilityAnnouncement.announce("Selected subject \(model.document.effectiveSelectedSubject?.name ?? subject.name)")
+            }
+            .onChange(of: focusedDayID) { _, id in
+                guard let id,
+                      let day = grid.days.first(where: { $0.id == id }),
+                      !day.isFuture else { return }
+                if selectedDayID != id {
+                    selectedDayID = id
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
                 todayTick = Date()
                 ensureSelection()
+            }
+            .task(id: pendingDayFocus) {
+                guard let request = pendingDayFocus else { return }
+                await Task.yield()
+                if request.settleDelayNanoseconds > 0 {
+                    try? await Task.sleep(nanoseconds: request.settleDelayNanoseconds)
+                }
+                for attempt in 0..<4 {
+                    guard !Task.isCancelled, pendingDayFocus == request else { return }
+                    await MainActor.run {
+                        focusedDayID = request.dayID
+                    }
+                    try? await Task.sleep(nanoseconds: 40_000_000)
+                    let applied = await MainActor.run {
+                        focusedDayID == request.dayID
+                    }
+                    if applied { break }
+                    if attempt < 3 {
+                        try? await Task.sleep(nanoseconds: 40_000_000)
+                    }
+                }
+                await MainActor.run {
+                    if pendingDayFocus == request {
+                        pendingDayFocus = nil
+                    }
+                }
             }
             .onDisappear {
                 hoverCloseTask?.cancel()
@@ -140,11 +185,13 @@ struct SubjectCalendarView: View {
 
     private func titleRow(mode: StudyLayoutMode) -> some View {
         HStack(spacing: 9) {
-            subjectSwitchButton(systemName: "chevron.left", label: "Previous subject") {
+            subjectSwitchButton(
+                systemName: "chevron.left",
+                label: "Previous subject",
+                identifier: "previous-subject-button"
+            ) {
                 model.cycleSubject(step: -1)
             }
-            .disabled(!canSwitchSubjects)
-            .opacity(canSwitchSubjects ? 1 : 0.32)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(subject.name)
@@ -157,12 +204,18 @@ struct SubjectCalendarView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .layoutPriority(1)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(subject.name), daily activity")
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("subject-heading")
 
-            subjectSwitchButton(systemName: "chevron.right", label: "Next subject") {
+            subjectSwitchButton(
+                systemName: "chevron.right",
+                label: "Next subject",
+                identifier: "next-subject-button"
+            ) {
                 model.cycleSubject(step: 1)
             }
-            .disabled(!canSwitchSubjects)
-            .opacity(canSwitchSubjects ? 1 : 0.32)
 
             Spacer(minLength: 0)
             subjectOptionsMenu
@@ -176,17 +229,30 @@ struct SubjectCalendarView: View {
         }
     }
 
-    private func subjectSwitchButton(systemName: String, label: String, action: @escaping () -> Void) -> some View {
+    private func subjectSwitchButton(
+        systemName: String,
+        label: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(canSwitchSubjects ? Theme.textPrimary : Theme.disabledContent)
                 .frame(width: 30, height: 30)
-                .clayCircle(fill: Theme.clayButton, raised: true, shadowScale: 0.36)
+                .clayCircle(
+                    fill: canSwitchSubjects ? Theme.clayButton : Theme.disabledSurface,
+                    raised: canSwitchSubjects,
+                    shadowScale: 0.36
+                )
         }
-        .buttonStyle(ClayPressStyle())
+        .buttonStyle(ClayPressStyle(focusShape: .circle))
+        .focusEffectDisabled()
+        .disabled(!canSwitchSubjects)
         .help(label)
         .accessibilityLabel(label)
+        .accessibilityHint(canSwitchSubjects ? "Switches to the \(label.lowercased())" : "There is only one subject")
+        .accessibilityIdentifier(identifier)
     }
 
     private var subjectOptionsMenu: some View {
@@ -203,13 +269,25 @@ struct SubjectCalendarView: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: 30, height: 30)
-                .clayCircle(fill: Theme.clayButton, raised: true, shadowScale: 0.36)
+                .contentShape(Circle())
+                .accessibilityLabel("Subject options")
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .fixedSize()
+        .frame(width: 30, height: 30)
+        .clayCircle(fill: Theme.clayButton, raised: true, shadowScale: 0.36)
+        .focusEffectDisabled()
+        .focused($isOptionsFocused)
+        .overlay {
+            if isOptionsFocused {
+                ClayFocusRing(shape: .circle)
+                    .padding(-3)
+            }
+        }
         .help("Subject options")
         .accessibilityLabel("Subject options")
+        .accessibilityHint("Rename or delete \(subject.name)")
+        .accessibilityIdentifier("subject-options-menu")
     }
 
     // MARK: - Calendar
@@ -230,6 +308,7 @@ struct SubjectCalendarView: View {
                         .font(.system(size: mode.isCompact ? 10 : 10.5, weight: .bold))
                         .foregroundStyle(Theme.textTertiary)
                         .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
                 }
             }
 
@@ -238,11 +317,16 @@ struct SubjectCalendarView: View {
                     if let day = cell.day {
                         DayCellView(
                             day: day,
+                            subjectName: subject.name,
                             mark: subject.mark(on: day.id),
                             isSelected: selectedDayID == day.id,
                             diameter: diameter,
+                            focusBinding: $focusedDayID,
                             onTap: {
                                 handleDayClick(day)
+                            },
+                            onMove: { direction in
+                                moveDayFocus(from: day, direction: direction)
                             },
                             onHoverChange: { hovering in
                                 handleCellHover(day: day, hovering: hovering)
@@ -254,9 +338,13 @@ struct SubjectCalendarView: View {
                         ) {
                             MarkPopoverView(
                                 date: day.date,
-                                currentMark: subject.mark(on: day.id)
+                                subjectName: subject.name,
+                                currentMark: subject.mark(on: day.id),
+                                autoFocusOptions: popoverDayID == day.id && popoverShouldFocusOptions
                             ) { newMark in
                                 selectMark(newMark, for: day)
+                            } onCancel: {
+                                cancelPopover(returningFocusTo: day.id)
                             }
                             .onHover { inside in
                                 handlePopoverHover(dayID: day.id, inside: inside)
@@ -270,6 +358,7 @@ struct SubjectCalendarView: View {
                     }
                 }
             }
+            .focusSection()
 
             HStack(spacing: 10) {
                 legend(mode: mode)
@@ -279,6 +368,7 @@ struct SubjectCalendarView: View {
         .padding(cardPadding(for: mode))
         .clayCard(cornerRadius: 28, fill: Theme.clayCard, shadowScale: 1)
         .animation(.easeInOut(duration: 0.16), value: subject.id)
+        .focusSection()
     }
 
     private func monthBar(mode: StudyLayoutMode) -> some View {
@@ -294,17 +384,24 @@ struct SubjectCalendarView: View {
                 Button("Today") {
                     model.goToCurrentMonth()
                 }
-                .buttonStyle(ClayPressStyle())
+                .buttonStyle(ClayPressStyle(focusShape: .capsule))
+                .focusEffectDisabled()
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .clayPill(fill: Theme.clayButton, raised: true, shadowScale: 0.3)
                 .help("Jump back to the current month")
+                .accessibilityHint("Jump back to the current month")
+                .accessibilityIdentifier("today-button")
             }
 
             HStack(spacing: 0) {
-                monthNavButton(systemName: "chevron.left", label: "Previous month") {
+                monthNavButton(
+                    systemName: "chevron.left",
+                    label: "Previous month",
+                    identifier: "previous-month-button"
+                ) {
                     model.goToPreviousMonth()
                 }
                 Text(grid.title)
@@ -312,7 +409,14 @@ struct SubjectCalendarView: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .padding(.horizontal, 5)
-                monthNavButton(systemName: "chevron.right", label: "Next month") {
+                    .accessibilityLabel("Displayed month: \(grid.title)")
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("displayed-month")
+                monthNavButton(
+                    systemName: "chevron.right",
+                    label: "Next month",
+                    identifier: "next-month-button"
+                ) {
                     model.goToNextMonth()
                 }
             }
@@ -322,7 +426,12 @@ struct SubjectCalendarView: View {
         }
     }
 
-    private func monthNavButton(systemName: String, label: String, action: @escaping () -> Void) -> some View {
+    private func monthNavButton(
+        systemName: String,
+        label: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 9.5, weight: .bold))
@@ -330,9 +439,12 @@ struct SubjectCalendarView: View {
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(ClayPressStyle(scale: 0.88))
+        .buttonStyle(ClayPressStyle(scale: 0.88, focusShape: .rounded(6)))
+        .focusEffectDisabled()
         .help(label)
         .accessibilityLabel(label)
+        .accessibilityHint("Shows the \(label.lowercased())")
+        .accessibilityIdentifier(identifier)
     }
 
     private func legend(mode: StudyLayoutMode) -> some View {
@@ -341,6 +453,7 @@ struct SubjectCalendarView: View {
                 HStack(spacing: 4) {
                     Text(mark.glyph)
                         .font(.system(size: mode.isCompact ? 10 : 11.5))
+                        .accessibilityHidden(true)
                     Text(mark.title)
                         .font(.system(size: mode.isCompact ? 9.5 : 10.5, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
@@ -348,6 +461,9 @@ struct SubjectCalendarView: View {
                 }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Legend: Complete, Incomplete, Lazy Fellow")
+        .accessibilityIdentifier("mark-legend")
     }
 
     // MARK: - Marking interactions
@@ -367,8 +483,10 @@ struct SubjectCalendarView: View {
         guard !day.isFuture else { return }
         hoverCloseTask?.cancel()
         hoverCloseTask = nil
+        focusedDayID = day.id
         selectedDayID = day.id
         popoverIsSticky = true
+        popoverShouldFocusOptions = true
         popoverDayID = day.id
     }
 
@@ -378,6 +496,7 @@ struct SubjectCalendarView: View {
             guard !popoverIsSticky else { return }
             hoverCloseTask?.cancel()
             hoverCloseTask = nil
+            popoverShouldFocusOptions = false
             popoverDayID = day.id
         } else {
             guard popoverDayID == day.id, !popoverIsSticky else { return }
@@ -407,8 +526,25 @@ struct SubjectCalendarView: View {
 
     private func selectMark(_ newMark: DayMark?, for day: DayCell) {
         selectedDayID = day.id
-        _ = model.setMark(subjectID: subject.id, day: day.date, mark: newMark)
+        let result = model.setMark(subjectID: subject.id, day: day.date, mark: newMark)
         closePopover()
+        if result == nil {
+            let dateTitle = StudyCalendar.dayTitle(for: day.date)
+            let message: String
+            if let newMark {
+                message = "\(subject.name), \(dateTitle) marked \(newMark.title)"
+            } else {
+                message = "\(subject.name), \(dateTitle) mark cleared"
+            }
+            StudyAccessibilityAnnouncement.announce(message)
+        }
+        pendingDayFocus = PendingDayFocus(dayID: day.id, settleDelayNanoseconds: 100_000_000)
+    }
+
+    private func cancelPopover(returningFocusTo dayID: String) {
+        closePopover()
+        selectedDayID = dayID
+        pendingDayFocus = PendingDayFocus(dayID: dayID, settleDelayNanoseconds: 100_000_000)
     }
 
     private func closePopover() {
@@ -416,6 +552,46 @@ struct SubjectCalendarView: View {
         hoverCloseTask = nil
         popoverDayID = nil
         popoverIsSticky = false
+        popoverShouldFocusOptions = false
+    }
+
+    private func moveDayFocus(from day: DayCell, direction: MoveCommandDirection) {
+        let dayDelta: Int
+        switch direction {
+        case .left:
+            dayDelta = -1
+        case .right:
+            dayDelta = 1
+        case .up:
+            dayDelta = -7
+        case .down:
+            dayDelta = 7
+        default:
+            return
+        }
+
+        let calendar = Calendar.autoupdatingCurrent
+        guard let targetDate = calendar.date(byAdding: .day, value: dayDelta, to: day.date) else {
+            return
+        }
+        guard !StudyCalendar.isFuture(targetDate, relativeTo: todayTick, calendar: calendar) else {
+            return
+        }
+
+        let targetID = StudyCalendar.dayKey(for: targetDate, calendar: calendar)
+        let targetMonth = StudyCalendar.startOfMonth(for: targetDate, calendar: calendar)
+        closePopover()
+        let monthChanged = !StudyCalendar.isSameMonth(targetMonth, model.displayedMonth, calendar: calendar)
+        if monthChanged {
+            model.displayedMonth = targetMonth
+        }
+        selectedDayID = targetID
+        if monthChanged {
+            pendingDayFocus = PendingDayFocus(dayID: targetID, settleDelayNanoseconds: 100_000_000)
+        } else {
+            pendingDayFocus = nil
+            focusedDayID = targetID
+        }
     }
 
     // MARK: - Selected day
@@ -466,6 +642,17 @@ struct SubjectCalendarView: View {
         .padding(.horizontal, 17)
         .padding(.vertical, 13)
         .clayCard(cornerRadius: 20, fill: Theme.clayCard, shadowScale: 0.55)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(selectedDayAccessibilityLabel)
+        .accessibilityIdentifier("selected-day-card")
+    }
+
+    private var selectedDayAccessibilityLabel: String {
+        if let selectedDay {
+            let status = selectedDayMark?.title ?? "Unmarked"
+            return "Selected day for \(subject.name), \(StudyCalendar.dayTitle(for: selectedDay.date)), \(status)"
+        }
+        return "Selected day for \(subject.name), choose a date"
     }
 
     private var footerHint: some View {
@@ -473,12 +660,16 @@ struct SubjectCalendarView: View {
             Image(systemName: "hand.tap")
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(Theme.textTertiary)
+                .accessibilityHidden(true)
             Text("Hover or click a past date to choose a mark. Swipe or use ◀ ▶ to switch subjects.")
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(Theme.textTertiary)
                 .lineLimit(2)
         }
         .padding(.horizontal, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Choose a past or today date to mark it. Use arrow keys to move between dates and Return or Space to open mark options. Swipe or use Command left bracket and Command right bracket to switch subjects.")
+        .accessibilityIdentifier("calendar-shortcut-hint")
     }
 
     private func ensureSelection() {
@@ -532,5 +723,6 @@ struct StreakPill: View {
         .clayPill(fill: Theme.clayRaised, raised: true, shadowScale: 0.32)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title) streak: \(value) \(value == 1 ? "day" : "days")")
+        .accessibilityIdentifier("streak-\(title.lowercased())")
     }
 }
